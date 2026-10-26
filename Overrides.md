@@ -59,8 +59,6 @@ This configuration enables service suspension but exempts critical user and syst
 [org.adishatz.Mps]
 suspend-user-services['pulseaudio.service']
 suspend-system-services=['sshd.service']
-suspend-system-bluetooth-services=['bluebinder.service', 'bluetooth.service']
-suspend-user-bluetooth-services=['mpris-proxy.service']
 cpuset-topapp=['sm.puri.Phosh.service']
 ```
 
@@ -122,3 +120,4 @@ To customize MPS even further:
 - Create device-specific service blacklists (`suspend-user-services-blacklist`, `suspend-system-services-blacklist`).
 - Manage processes using `suspend-processes` or `cpuset-background-processes`.
 - Add apps or services to the Bluetooth power-saving or suspension lists.
+

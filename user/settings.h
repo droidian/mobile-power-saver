@@ -52,8 +52,8 @@ gboolean        settings_can_bluetooth_powersave        (Settings   *self,
 gboolean        settings_can_freeze_app                 (Settings   *self,
                                                          const char *app_scope);
 GList          *settings_get_suspend_services           (Settings   *self);
-GList          *settings_get_suspend_bluetooth_services (Settings   *self);
 
 G_END_DECLS
 
 #endif
+

@@ -93,28 +93,6 @@ set_powersave (Bluetooth *self,
     }
 }
 
-static void
-set_services_powersave (Bluetooth *self,
-                        gboolean   powersave)
-{
-    Bus *bus = bus_get_default ();
-    GList *services = settings_get_suspend_bluetooth_services (
-        settings_get_default ()
-    );
-
-    bus_set_value (bus,
-       "suspend-bluetooth-services",
-       g_variant_new ("b", powersave)
-    );
-
-    if (powersave) {
-        services_freeze (self->priv->services, services);
-    } else {
-        services_unfreeze (self->priv->services, services);
-    }
-
-    g_list_free_full (services, g_free);
-}
 static gboolean
 can_powersave (Bluetooth *self)
 {
@@ -420,9 +398,7 @@ bluetooth_set_powersave (Bluetooth *self,
     g_message ("Set Bluetooth powersave: %i", do_powersave);
     if (do_powersave) {
         set_powersave (self, TRUE);
-        set_services_powersave (self, TRUE);
     } else {
-        set_services_powersave (self, FALSE);
         set_powersave (self, FALSE);
     }
 }
