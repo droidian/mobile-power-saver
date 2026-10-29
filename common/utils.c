@@ -139,6 +139,28 @@ get_irqs (void)
     return irqs;
 }
 
+char*
+get_ufs_path(void)
+{
+    g_autoptr (GDir) soc_dir = NULL;
+    const char *dir;
+
+    soc_dir = g_dir_open (SOC_DIR, 0, NULL);
+    if (soc_dir == NULL) {
+        g_warning ("Can't find soc sysfs directory: %s", SOC_DIR);
+        return NULL;
+    }
+
+    while ((dir = g_dir_read_name (soc_dir)) != NULL) {
+        if (g_str_has_suffix (dir, "ufshc")) {
+            return g_build_filename (
+                SOC_DIR, dir, NULL
+            );
+        }
+    }
+    return NULL;
+}
+
 GList*
 get_list_from_variant (GVariant *value)
 {

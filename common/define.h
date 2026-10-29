@@ -10,7 +10,7 @@
 #define CGROUPS_USER_DIR "/sys/fs/cgroup/user.slice/user-%d.slice/user@%d.service"
 #define CGROUPS_USER_APPS_DIR "/sys/fs/cgroup/user.slice/user-%d.slice/user@%d.service/app.slice"
 #define CGROUPS_SYSTEM_SERVICES_DIR "/sys/fs/cgroup/system.slice"
-
+#define SOC_DIR "/sys/devices/platform/soc@0"
 #define DBUS_PROPERTIES_INTERFACE "org.freedesktop.DBus.Properties"
 
 typedef enum {

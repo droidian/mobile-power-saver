@@ -15,6 +15,7 @@
 #include "kernel_settings.h"
 #include "logind.h"
 #include "manager.h"
+#include "ufs.h"
 
 #ifdef WIFI_ENABLED
 #include "wifi.h"
@@ -30,6 +31,7 @@ struct _ManagerPrivate {
     Devfreq *devfreq;
     KernelSettings *kernel_settings;
     Services *services;
+    Ufs *ufs;
 #ifdef WIFI_ENABLED
     WiFi *wifi;
 #endif
@@ -68,6 +70,7 @@ on_screen_state_changed (Logind logind,
 #endif
         cpufreq_set_powersave (self->priv->cpufreq, !screen_on, screen_on);
         cpuset_set_powersave (self->priv->cpuset, !screen_on);
+        ufs_set_powersave (self->priv->ufs, !screen_on);
     }
 }
 
@@ -159,6 +162,7 @@ manager_dispose (GObject *manager)
     g_clear_object (&self->priv->cpuset);
     g_clear_object (&self->priv->devfreq);
     g_clear_object (&self->priv->kernel_settings);
+    g_clear_object (&self->priv->ufs);
     g_clear_object (&self->priv->services);
 #ifdef WIFI_ENABLED
     g_clear_object (&self->priv->wifi);
@@ -201,6 +205,7 @@ manager_init (Manager *self)
     self->priv->cpuset = CPUSET (cpuset_new ());
     self->priv->devfreq = DEVFREQ (devfreq_new ());
     self->priv->kernel_settings = KERNEL_SETTINGS (kernel_settings_new ());
+    self->priv->ufs = UFS (ufs_new ());
 
     self->priv->services = SERVICES (services_new (G_BUS_TYPE_SYSTEM));
 
