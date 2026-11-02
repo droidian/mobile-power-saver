@@ -88,13 +88,21 @@ ufs_set_powersave (Ufs   *self,
 {
     g_autofree char *spm_level = NULL;
     g_autofree char *rpm_level = NULL;
+    g_autofree char *gate_delay = NULL;
+    g_autofree char *auto_hibern8 = NULL;
     const char *lvl = powersave ? "4" : "3";   /* never 5 until proven stable */
+    const char *clk_delay = powersave ? "10" : "150";
+    const char *hibern8_delay = powersave ? "1000" : "150000";
 
     g_return_if_fail (self->priv->ufs_path != NULL);
 
     spm_level = g_build_filename (self->priv->ufs_path, "spm_lvl", NULL);
     rpm_level = g_build_filename (self->priv->ufs_path, "rpm_lvl", NULL);
+    gate_delay = g_build_filename (self->priv->ufs_path, "clkgate_delay_ms", NULL);
+    auto_hibern8 = g_build_filename (self->priv->ufs_path, "auto_hibern8", NULL);
 
     write_to_file (rpm_level, lvl);
     write_to_file (spm_level, lvl);
+    write_to_file (gate_delay, clk_delay);
+    write_to_file (auto_hibern8, hibern8_delay);
 }
