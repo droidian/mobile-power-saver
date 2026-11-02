@@ -13,9 +13,11 @@ struct _FreqDevicePrivate {
 
     const char *min_node;
     const char *max_node;
+    const char *interval_node;
 
     char *min_freq;
     char *max_freq;
+    char *interval;
 };
 
 G_DEFINE_TYPE_WITH_CODE (
@@ -26,14 +28,14 @@ G_DEFINE_TYPE_WITH_CODE (
 )
 
 static void
-set_freq (FreqDevice *freq_device,
-          const char *node,
-          const char *freq)
+write_node (FreqDevice *freq_device,
+            const char *node,
+            const char *freq)
 {
     g_autofree char *filename = g_build_filename (
         freq_device->priv->sysfs_dir,
         freq_device->priv->device_name,
-        freq_device->priv->max_node,
+        node,
         NULL
     );
 
@@ -115,7 +117,8 @@ void
 freq_device_set_sysfs_settings (FreqDevice *self,
                                 const char *directory,
                                 const char *min_node,
-                                const char *max_node)
+                                const char *max_node,
+                                const char *interval_node)
 {
     if (self->priv->sysfs_dir != NULL)
         g_free (self->priv->sysfs_dir);
@@ -123,6 +126,7 @@ freq_device_set_sysfs_settings (FreqDevice *self,
     self->priv->sysfs_dir = g_strdup (directory);
     self->priv->min_node = min_node;
     self->priv->max_node = max_node;
+    self->priv->interval_node = interval_node;
 }
 
 /**
@@ -138,13 +142,18 @@ void
 freq_device_set_name (FreqDevice *self,
                       const char *device_name)
 {
-    g_autofree char *max, *min = NULL;
+    g_autofree char *max, *min, *interval = NULL;
     g_autofree char *max_file = g_build_filename (
         self->priv->sysfs_dir, device_name, self->priv->max_node, NULL
     );
     g_autofree char *min_file = g_build_filename (
         self->priv->sysfs_dir, device_name, self->priv->min_node, NULL
     );
+    g_autofree char *interval_file = self->priv->interval_node == NULL ?
+        NULL :
+        g_build_filename (
+            self->priv->sysfs_dir, device_name, self->priv->interval_node, NULL
+        );
 
     g_return_if_fail (self->priv->device_name == NULL);
     g_return_if_fail (device_name != NULL);
@@ -167,6 +176,18 @@ freq_device_set_name (FreqDevice *self,
             g_free (self->priv->min_freq);
 
         self->priv->min_freq = g_steal_pointer (&min);
+    }
+
+    if (interval_file != NULL) {
+        if (g_file_get_contents (interval_file, &interval, NULL, NULL)) {
+            interval = g_strchomp (interval);
+
+            if (self->priv->interval != NULL)
+                g_free (self->priv->interval);
+
+            self->priv->interval = g_steal_pointer (&interval);
+        }
+        g_message("interval: %s -> %s", interval_file, self->priv->interval);
     }
 
     g_message("max: %s -> %s", max_file, self->priv->max_freq);
@@ -202,17 +223,21 @@ void
 freq_device_set_powersave (FreqDevice *self,
                            gboolean    powersave)
 {
-    if (powersave) {
-        set_freq (
+    const char *freq = powersave ? self->priv->min_freq : self->priv->max_freq;
+
+    write_node (
+        self,
+        self->priv->max_node,
+        freq
+    );
+
+    if (self->priv->interval_node != NULL) {
+        const char *interval = powersave ? "0" : self->priv->interval;
+
+        write_node (
             self,
-            self->priv->max_node,
-            self->priv->min_freq
-        );
-    } else {
-        set_freq (
-            self,
-            self->priv->max_node,
-            self->priv->max_freq
+            self->priv->interval_node,
+            interval
         );
     }
 }

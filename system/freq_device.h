@@ -47,7 +47,8 @@ GObject*        freq_device_new                 (void);
 void            freq_device_set_sysfs_settings  (FreqDevice *self,
                                                  const char *directory,
                                                  const char *min_node,
-                                                 const char *max_node);
+                                                 const char *max_node,
+                                                 const char *interval_node);
 void            freq_device_set_name            (FreqDevice *self,
                                                  const char *device_name);
 const char*     freq_device_get_name            (FreqDevice  *self);
