@@ -88,21 +88,13 @@ ufs_set_powersave (Ufs   *self,
 {
     g_autofree char *spm_level = NULL;
     g_autofree char *rpm_level = NULL;
+    const char *lvl = powersave ? "4" : "3";   /* never 5 until proven stable */
 
     g_return_if_fail (self->priv->ufs_path != NULL);
 
-    spm_level = g_build_filename (
-        self->priv->ufs_path, "spm_lvl", NULL
-    );
-    rpm_level = g_build_filename (
-        self->priv->ufs_path, "rpm_lvl", NULL
-    );
+    spm_level = g_build_filename (self->priv->ufs_path, "spm_lvl", NULL);
+    rpm_level = g_build_filename (self->priv->ufs_path, "rpm_lvl", NULL);
 
-    if (powersave) {
-        write_to_file (spm_level, "5");
-        write_to_file (rpm_level, "5");
-    } else {
-        write_to_file (spm_level, "3");
-        write_to_file (rpm_level, "3");
-    }
+    write_to_file (rpm_level, lvl);
+    write_to_file (spm_level, lvl);
 }
