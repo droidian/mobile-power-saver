@@ -11,7 +11,7 @@
 #include "../common/utils.h"
 
 struct _KernelSettingsPrivate {
-    GList *irqs;
+    GList *affinities;
     gchar *little_cpu_mask;
     gchar *all_cpu_mask;
 };
@@ -38,7 +38,7 @@ kernel_settings_finalize (GObject *kernel_settings)
 {
     KernelSettings *self = KERNEL_SETTINGS (kernel_settings);
 
-    g_list_free_full (self->priv->irqs, g_free);
+    g_list_free_full (self->priv->affinities, g_free);
     g_free (self->priv->little_cpu_mask);
 
     G_OBJECT_CLASS (kernel_settings_parent_class)->finalize (kernel_settings);
@@ -60,17 +60,9 @@ kernel_settings_init (KernelSettings *self)
     self->priv = kernel_settings_get_instance_private (self);
 
 
-    self->priv->irqs = get_irqs ();
+    self->priv->affinities = get_affinities ();
     self->priv->little_cpu_mask = g_strdup_printf ("%x", get_little_cpu_mask ());
     self->priv->all_cpu_mask = g_strdup_printf ("%x", get_all_cpu_mask ());
-
-    /* Force unbound workqueues on little cluster */
-    if (self->priv->little_cpu_mask != NULL) {
-        write_to_file (
-            "/sys/devices/virtual/workqueue/cpumask",
-            self->priv->little_cpu_mask
-        );
-    }
 
     /* Splits the memory bus usage between different components to optimize power consumption */
     write_to_file (
@@ -265,13 +257,29 @@ void
 kernel_settings_set_powersave (KernelSettings *self,
                                gboolean        powersave)
 {
-    const char *irq;
+    const char *affinity;
+    const char *affinity_value = powersave ? self->priv->little_cpu_mask :
+                                             self->priv->all_cpu_mask;
 
-    GFOREACH (self->priv->irqs, irq) {
-        if (powersave) {
-            write_to_file (irq, self->priv->little_cpu_mask);
-        } else {
-            write_to_file (irq,  self->priv->all_cpu_mask);
+    if (affinity_value != NULL) {
+        GFOREACH (self->priv->affinities, affinity) {
+            write_to_file (affinity, affinity_value);
+        }
+
+        /* Force unbound workqueues on little cluster */
+        if (self->priv->little_cpu_mask != NULL) {
+            write_to_file (
+                "/sys/devices/virtual/workqueue/cpumask",
+                affinity_value
+            );
+            write_to_file (
+                "/sys/devices/virtual/workqueue/writeback/cpumask",
+                affinity_value
+            );
+            write_to_file (
+                "/proc/irq/default_smp_affinity",
+                affinity_value
+            );
         }
     }
 
@@ -547,3 +555,4 @@ kernel_settings_set_powersave (KernelSettings *self,
         );
     }
 }
+

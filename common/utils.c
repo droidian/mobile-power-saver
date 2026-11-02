@@ -99,7 +99,7 @@ get_cgroup_slices (const char *path)
 }
 
 GList*
-get_irqs (void)
+get_affinities (void)
 {
     g_autoptr (GDir) proc_dir = NULL;
     g_autofree char *all_cpu_mask = g_strdup_printf ("%x", get_all_cpu_mask ());

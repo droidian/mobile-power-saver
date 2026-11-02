@@ -16,7 +16,7 @@ gboolean write_to_file (const char *filename, const char *value);
 GList *get_applications (void);
 GList *get_cgroup_slices (const char *path);
 GList *get_list_from_variant (GVariant *value);
-GList *get_irqs (void);
+GList *get_affinities (void);
 char *get_ufs_path (void);
 char *get_remote_proc_path (const char *device);
 guint8 get_little_cpu_mask (void);
