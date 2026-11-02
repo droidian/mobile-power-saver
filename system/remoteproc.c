@@ -13,7 +13,6 @@
 
 struct _RemoteProcPrivate {
     char *cdsp_path;
-    char *slpi_path;
 };
 
 G_DEFINE_TYPE_WITH_CODE (
@@ -35,7 +34,6 @@ remote_proc_finalize (GObject *remote_proc)
     RemoteProc *self = REMOTEPROC (remote_proc);
 
     g_free (self->priv->cdsp_path);
-    g_free (self->priv->slpi_path);
 
     G_OBJECT_CLASS (remote_proc_parent_class)->finalize (remote_proc);
 }
@@ -55,7 +53,6 @@ remote_proc_init (RemoteProc *self)
 {
     self->priv = remote_proc_get_instance_private (self);
     self->priv->cdsp_path = get_remote_proc_path ("cdsp");
-    self->priv->slpi_path = get_remote_proc_path ("slpi");
 }
 
 /**
@@ -93,8 +90,5 @@ remote_proc_set_powersave (RemoteProc   *self,
 
     if (self->priv->cdsp_path != NULL) {
         write_to_file (self->priv->cdsp_path, state);
-    }
-    if (self->priv->slpi_path != NULL) {
-        write_to_file (self->priv->slpi_path, state);
     }
 }
