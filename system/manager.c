@@ -44,6 +44,7 @@ struct _ManagerPrivate {
     GList *suspend_bluetooth_services;
 
     gboolean radio_power_saving;
+    gboolean force_remoteproc_off;
 };
 
 G_DEFINE_TYPE_WITH_CODE (
@@ -73,7 +74,10 @@ on_screen_state_changed (Logind logind,
         cpufreq_set_powersave (self->priv->cpufreq, !screen_on, screen_on);
         cpuset_set_powersave (self->priv->cpuset, !screen_on);
         ufs_set_powersave (self->priv->ufs, !screen_on);
-        remote_proc_set_powersave (self->priv->remote_proc, !screen_on);
+        remote_proc_set_powersave (
+            self->priv->remote_proc,
+            self->priv->force_remoteproc_off ? TRUE : !screen_on
+        );
     }
 }
 
@@ -117,6 +121,8 @@ on_bus_setting_changed (Bus      *bus,
         cpufreq_set_powersave (self->priv->cpufreq, enabled, TRUE);
     } else if (g_strcmp0 (setting, "radio-power-saving") == 0) {
         self->priv->radio_power_saving = g_variant_get_boolean (inner_value);
+    } else if (g_strcmp0 (setting, "force-remoteproc-off") == 0) {
+        self->priv->force_remoteproc_off = g_variant_get_boolean (inner_value);
     } else if (g_strcmp0 (setting, "dozing") == 0) {
         gboolean dozing = g_variant_get_boolean (inner_value);
 
@@ -220,6 +226,7 @@ manager_init (Manager *self)
 
     self->priv->screen_off_power_saving = FALSE;
     self->priv->radio_power_saving = FALSE;
+    self->priv->force_remoteproc_off = FALSE;
 
     self->priv->suspend_system_services = NULL;
     self->priv->suspend_bluetooth_services = NULL;
