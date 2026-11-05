@@ -225,6 +225,17 @@ kernel_settings_init (KernelSettings *self)
     write_to_file (
         "/sys/class/net/rmnet_ipa0/device/power/wakeup", "disabled"
     );
+
+    /* Tweak SDM845 */
+    write_to_file (
+        "/sys/bus/platform/devices/88e2000.phy/power/control", "auto"
+    );
+    write_to_file (
+        "/sys/bus/platform/devices/a600000.usb/power/control", "auto"
+    );
+    write_to_file (
+        "/sys/bus/platform/devices/a6f8800.usb/power/control", "auto"
+    );
 }
 
 /**
