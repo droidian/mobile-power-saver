@@ -362,11 +362,6 @@ kernel_settings_set_powersave (KernelSettings *self,
             "/proc/sys/vm/compaction_proactiveness", "0"
         );
 
-        /* Enable laptop mode */
-        write_to_file (
-            "/proc/sys/vm/laptop_mode", "5"
-        );
-
         /* Hysteresis for Low Power Mode */
         write_to_file (
             "/sys/module/lpm_levels/parameters/bias_hyst", "15"
@@ -489,11 +484,6 @@ kernel_settings_set_powersave (KernelSettings *self,
         );
         write_to_file (
             "/proc/sys/vm/compaction_proactiveness", "20"
-        );
-
-        /* Disable laptop mode */
-        write_to_file (
-            "/proc/sys/vm/laptop_mode", "0"
         );
 
         /* Hysteresis for Low Power Mode */
