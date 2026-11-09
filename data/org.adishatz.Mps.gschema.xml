@@ -45,7 +45,7 @@
     </key>
 
     <key name="force-remoteproc-off" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Stop some remoteproc at startup</summary>
       <description>When enabled, the cdsp remote processor is stopped.</description>
     </key>
