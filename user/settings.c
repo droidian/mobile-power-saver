@@ -204,6 +204,11 @@ settings_get_radio_powersaving (Settings *self)
     return g_settings_get_boolean (self->priv->settings, "radio-power-saving");
 }
 
+gboolean
+settings_should_suspend_system (Settings   *self) {
+    return g_settings_get_boolean (self->priv->settings, "suspend-power-saving");
+}
+
 /**
  * settings_can_bluetooth_powersave:
  *

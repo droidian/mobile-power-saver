@@ -19,6 +19,7 @@
 enum
 {
     SCREEN_STATE_CHANGED,
+    SYSTEM_ABOUT_TO_SUSPEND,
     LAST_SIGNAL
 };
 
@@ -51,6 +52,17 @@ on_mps_proxy_signal (GDBusProxy  *proxy,
             0,
             enabled
         );
+    } else if (g_strcmp0 (signal_name, "SystemAboutToSuspend") == 0) {
+        gboolean about_to_suspend;
+
+        g_variant_get (parameters, "(b)", &about_to_suspend);
+
+        g_signal_emit(
+            self,
+            signals[SYSTEM_ABOUT_TO_SUSPEND],
+            0,
+            about_to_suspend
+        );
     }
 }
 
@@ -81,6 +93,17 @@ bus_class_init (BusClass *klass)
 
     signals[SCREEN_STATE_CHANGED] = g_signal_new (
         "screen-state-changed",
+        G_OBJECT_CLASS_TYPE (object_class),
+        G_SIGNAL_RUN_LAST,
+        0,
+        NULL, NULL, NULL,
+        G_TYPE_NONE,
+        1,
+        G_TYPE_BOOLEAN
+    );
+
+    signals[SYSTEM_ABOUT_TO_SUSPEND] = g_signal_new (
+        "system-about-to-suspend",
         G_OBJECT_CLASS_TYPE (object_class),
         G_SIGNAL_RUN_LAST,
         0,
@@ -135,6 +158,35 @@ bus_new (void)
     );
 
     return bus;
+}
+
+/**
+ * bus_suspend_system:
+ *
+ * Suspend system
+ *
+ * @self: a #Bus
+ * @duration: Keep system suspended for `duration` seconds
+ */
+void
+bus_suspend_system (Bus*self,
+                    gint duration)
+{
+    g_autoptr (GError) error = NULL;
+    g_autoptr (GVariant) result = NULL;
+
+    result = g_dbus_proxy_call_sync (
+        self->priv->mps_proxy,
+        "SuspendSystem",
+        g_variant_new ("(i)", duration),
+        G_DBUS_CALL_FLAGS_NONE,
+        -1,
+        NULL,
+        &error
+    );
+
+    if (error != NULL)
+        g_warning ("Error suspending system: %s", error->message);
 }
 
 /**

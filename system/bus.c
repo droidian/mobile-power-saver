@@ -60,7 +60,7 @@ handle_method_call (GDBusConnection       *connection,
         g_dbus_method_invocation_return_value (
             invocation, NULL
         );
-    } else if (g_strcmp0 (method_name, "Suspend") == 0) {
+    } else if (g_strcmp0 (method_name, "SuspendSystem") == 0) {
         gint duration;
 
         g_variant_get (parameters, "(i)", &duration);
@@ -238,7 +238,7 @@ bus_class_init (BusClass *klass)
         NULL, NULL, NULL,
         G_TYPE_NONE,
         1,
-        G_TYPE_INT
+        G_TYPE_BOOLEAN
     );
 }
 
@@ -309,6 +309,13 @@ bus_free_default (void)
     }
 }
 
+/**
+ * bus_screen_state_changed:
+ * @self: a #Bus
+ * @enabled: True if screen enabled
+ *
+ * Send a signal about screen state change
+ **/
 void
 bus_screen_state_changed (Bus      *self,
                           gboolean  enabled)
@@ -320,6 +327,28 @@ bus_screen_state_changed (Bus      *self,
         ADISHATZ_DBUS_NAME,
         "ScreenStateChanged",
         g_variant_new ("(b)", enabled),
+        NULL
+    );
+}
+
+/**
+ * bus_system_about_to_suspend:
+ * @self: a #Bus
+ * @about_to_suspend: True if system about to suspend
+ *
+ * Send a signal about system suspend
+ **/
+void
+bus_system_about_to_suspend (Bus      *self,
+                             gboolean  about_to_suspend)
+{
+    g_dbus_connection_emit_signal (
+        self->priv->adishatz_connection,
+        NULL,
+        ADISHATZ_DBUS_PATH,
+        ADISHATZ_DBUS_NAME,
+        "SystemAboutToSuspend",
+        g_variant_new ("(b)", about_to_suspend),
         NULL
     );
 }

@@ -43,6 +43,23 @@ G_DEFINE_TYPE_WITH_CODE (
 )
 
 static void
+on_logind_proxy_signal (GDBusProxy  *proxy,
+                        const gchar *sender_name,
+                        const gchar *signal_name,
+                        GVariant    *parameters,
+                        gpointer     user_data)
+{
+        Logind *self = LOGIND (user_data);
+        gboolean is_about_to_suspend;
+
+        if (g_strcmp0 (signal_name, "PrepareForSleep") != 0)
+                return;
+
+        g_variant_get (parameters, "(b)", &is_about_to_suspend);
+        bus_system_about_to_suspend (bus_get_default (), is_about_to_suspend);
+}
+
+static void
 on_bus_suspend_system (Bus      *bus,
                        gint      duration,
                        gpointer  user_data)
@@ -59,7 +76,7 @@ on_bus_suspend_system (Bus      *bus,
         NULL
     );
 
-    rtc_alarm_add (self->priv->rtc_alarm, 15);
+    rtc_alarm_add (self->priv->rtc_alarm, duration);
 }
 
 static void
@@ -112,6 +129,12 @@ connect_logind (Logind *self)
 
     if (error != NULL)
         g_error ("Can't contact Logind: %s", error->message);
+
+    g_signal_connect (
+        self->priv->manager_proxy, "g-signal",
+        G_CALLBACK (on_logind_proxy_signal),
+        self
+    );
 
     properties = g_dbus_proxy_new_for_bus_sync (
         G_BUS_TYPE_SYSTEM,

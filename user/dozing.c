@@ -23,13 +23,21 @@
 #include "../common/services.h"
 #include "../common/utils.h"
 
+/* #define DOZING_PRE_SLEEP          10 */
+/* #define DOZING_LIGHT_SLEEP        300 */
+/* #define DOZING_LIGHT_MAINTENANCE  20 */
+/* #define DOZING_MEDIUM_SLEEP       600 */
+/* #define DOZING_MEDIUM_MAINTENANCE 30 */
+/* #define DOZING_FULL_SLEEP         1200 */
+/* #define DOZING_FULL_MAINTENANCE   40 */
+/* #define MODEM_APPLY_DELAY 500 */
 #define DOZING_PRE_SLEEP          10
-#define DOZING_LIGHT_SLEEP        300
-#define DOZING_LIGHT_MAINTENANCE  20
-#define DOZING_MEDIUM_SLEEP       600
-#define DOZING_MEDIUM_MAINTENANCE 30
-#define DOZING_FULL_SLEEP         1200
-#define DOZING_FULL_MAINTENANCE   40
+#define DOZING_LIGHT_SLEEP        10
+#define DOZING_LIGHT_MAINTENANCE  10
+#define DOZING_MEDIUM_SLEEP       10
+#define DOZING_MEDIUM_MAINTENANCE 10
+#define DOZING_FULL_SLEEP         10
+#define DOZING_FULL_MAINTENANCE   10
 #define MODEM_APPLY_DELAY 500
 
 enum DozingType {
@@ -67,6 +75,7 @@ G_DEFINE_TYPE_WITH_CODE (
     G_ADD_PRIVATE (Dozing)
 )
 
+static gboolean suspend_system (Dozing *self);
 static gboolean freeze_apps (Dozing *self);
 static gboolean unfreeze_apps (Dozing *self);
 
@@ -97,11 +106,19 @@ queue_next_freeze (Dozing *self)
 {
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 
-    self->priv->timeout_id = g_timeout_add_seconds (
-        get_maintenance (self),
-        (GSourceFunc) freeze_apps,
-        self
-    );
+    if (settings_should_suspend_system (settings_get_default ())) {
+        self->priv->timeout_id = g_timeout_add_seconds (
+            get_maintenance (self),
+            (GSourceFunc) suspend_system,
+            self
+        );
+    } else {
+        self->priv->timeout_id = g_timeout_add_seconds (
+            get_maintenance (self),
+            (GSourceFunc) freeze_apps,
+            self
+        );
+    }
 
     if (self->priv->type < DOZING_FULL)
         self->priv->type += 1;
@@ -157,6 +174,32 @@ unfreeze_services (Dozing *self)
 }
 
 static gboolean
+suspend_system (Dozing *self)
+{
+    gboolean data_used;
+
+    network_manager_modem_stop_monitoring (
+        self->priv->network_manager_modem
+    );
+    data_used = network_manager_modem_data_used (
+        self->priv->network_manager_modem
+    );
+
+    if (!mpris_can_freeze (self->priv->mpris, NULL))
+        return FALSE;
+
+    if (data_used) {
+        g_message ("Active modem: do not suspend");
+        return FALSE;
+    }
+
+    self->priv->timeout_id = 0;
+    bus_suspend_system (bus_get_default (), get_sleep (self));
+
+    return FALSE;
+}
+
+static gboolean
 freeze_apps (Dozing *self)
 {
     Bus *bus = bus_get_default ();
@@ -192,7 +235,7 @@ freeze_apps (Dozing *self)
     }
 
     if (data_used) {
-        g_message ("Active modem: Keep data alive");
+        g_message ("Active modem: keep data alive");
     } else {
         powersave_modem (self, TRUE);
     }
@@ -229,6 +272,24 @@ unfreeze_apps (Dozing *self)
     queue_next_freeze (self);
 
     return FALSE;
+}
+
+static void
+on_system_about_to_suspend (Bus      *bus,
+                            gboolean  about_to_suspend,
+                            gpointer  user_data)
+{
+    Dozing *self = DOZING (user_data);
+
+    if (about_to_suspend) {
+        g_message("Suspending system");
+    } else {
+        g_message("Resuming system");
+        network_manager_modem_start_monitoring (
+            self->priv->network_manager_modem
+        );
+        queue_next_freeze (self);
+    }
 }
 
 static gboolean
@@ -363,6 +424,14 @@ dozing_init (Dozing *self)
         G_CALLBACK (on_connection_type_wifi),
         self
     );
+
+    g_signal_connect (
+        bus_get_default (),
+        "system-about-to-suspend",
+        G_CALLBACK (on_system_about_to_suspend),
+        self
+    );
+
 
     network_manager_check_wifi (self->priv->network_manager);
 }

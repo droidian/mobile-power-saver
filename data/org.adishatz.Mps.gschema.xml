@@ -8,6 +8,12 @@
       <description>When screen is turned off, try to save as much power as possible.</description>
     </key>
 
+    <key name="suspend-power-saving" type="b">
+      <default>false</default>
+      <summary>Suspend system to save power</summary>
+      <description>When screen is turned off, suspend system.</description>
+    </key>
+
     <key name="bluetooth-power-saving" type="b">
       <default>true</default>
       <summary>Enable Bluetooth power saving</summary>

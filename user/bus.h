@@ -44,6 +44,8 @@ struct _BusClass {
 GType       bus_get_type       (void) G_GNUC_CONST;
 Bus        *bus_get_default    (void);
 GObject*    bus_new            (void);
+void        bus_suspend_system (Bus *self,
+                                gint duration);
 void        bus_set_value      (Bus        *self,
                                 const char *key,
                                 GVariant   *value);

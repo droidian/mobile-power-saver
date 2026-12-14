@@ -86,7 +86,7 @@ set_rtc (RtcAlarm *self, const gint64 timestamp)
     }
 
     close(fd);
-
+g_warning("rtc done");
     return retval >= 0;
 }
 
@@ -144,7 +144,7 @@ rtc_alarm_add (RtcAlarm     *self,
                const gint    timeout)
 {
     gint64 timestamp = get_timestamp (self);
-
+g_warning("rtc_alarm_add: %ld <-> %d", timestamp, timeout);
     set_rtc (self, timestamp + timeout);
 }
 

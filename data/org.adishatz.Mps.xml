@@ -18,11 +18,11 @@
       </method>
 
     <!--
-        Suspend:
+        SuspendSystem:
 
         Ask Mps to suspend system
       -->
-      <method name='Suspend'>
+      <method name='SuspendSystem'>
         <arg direction='in' name='duration' type='i'/>
       </method>
 
@@ -32,6 +32,15 @@
         Signal emitted when screen state changed.
       -->
       <signal name='ScreenStateChanged'>
+        <arg type='b' name='enabled'/>
+      </signal>
+
+    <!--
+        SystemAboutToSuspend:
+
+        Signal emitted when device is about to suspend.
+      -->
+      <signal name='SystemAboutToSuspend'>
         <arg type='b' name='enabled'/>
       </signal>
    </interface>
