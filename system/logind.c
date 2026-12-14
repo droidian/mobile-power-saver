@@ -9,6 +9,7 @@
 
 #include "bus.h"
 #include "logind.h"
+#include "rtc-alarm.h"
 #include "../common/define.h"
 
 #define LOGIND_DBUS_NAME               "org.freedesktop.login1"
@@ -30,7 +31,7 @@ static guint signals[LAST_SIGNAL];
 struct _LogindPrivate {
     GDBusProxy *manager_proxy;
     GDBusProxy *session_proxy;
-
+    RtcAlarm *rtc_alarm;
     gboolean can_suspend;
 };
 
@@ -57,6 +58,8 @@ on_bus_suspend_system (Bus      *bus,
         NULL,
         NULL
     );
+
+    rtc_alarm_add (self->priv->rtc_alarm, 15);
 }
 
 static void
@@ -236,6 +239,7 @@ logind_init (Logind *self)
 {
     self->priv = logind_get_instance_private (self);
 
+    self->priv->rtc_alarm = RTC_ALARM (rtc_alarm_new ());
     self->priv->can_suspend = FALSE;
 
     connect_logind (self);

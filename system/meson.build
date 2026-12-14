@@ -11,6 +11,7 @@ mps_sources = [
   'main.c',
   'manager.c',
   'remoteproc.c',
+  'rtc-alarm.c',
   'ufs.c',
   '../common/services.c',
   '../common/utils.c'
