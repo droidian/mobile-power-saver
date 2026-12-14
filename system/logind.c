@@ -33,6 +33,7 @@ struct _LogindPrivate {
     GDBusProxy *session_proxy;
     RtcAlarm *rtc_alarm;
     gboolean can_suspend;
+    gboolean is_resuming;
 };
 
 G_DEFINE_TYPE_WITH_CODE (
@@ -55,6 +56,7 @@ on_logind_proxy_signal (GDBusProxy  *proxy,
                 return;
 
         g_variant_get (parameters, "(b)", &is_about_to_suspend);
+        self->priv->is_resuming = !is_about_to_suspend;
         bus_system_about_to_suspend (bus_get_default (), is_about_to_suspend);
 }
 
@@ -93,12 +95,16 @@ on_session_proxy_properties (GDBusProxy  *proxy,
     while (g_variant_iter_next (&i, "{&sv}", &property, &value)) {
         if (g_strcmp0 (property, "IdleHint") == 0) {
             gboolean idle_hint = g_variant_get_boolean (value);
-            g_signal_emit(
-                self,
-                signals[SCREEN_STATE_CHANGED],
-                0,
-                !idle_hint
-            );
+            if (self->priv->is_resuming) {
+                self->priv->is_resuming = FALSE;
+            } else {
+                g_signal_emit(
+                    self,
+                    signals[SCREEN_STATE_CHANGED],
+                    0,
+                    !idle_hint
+                );
+            }
         }
 
         g_variant_unref (value);
@@ -263,6 +269,7 @@ logind_init (Logind *self)
 
     self->priv->rtc_alarm = RTC_ALARM (rtc_alarm_new ());
     self->priv->can_suspend = FALSE;
+    self->priv->is_resuming = FALSE;
 
     connect_logind (self);
     check_can_suspend (self);
