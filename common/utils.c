@@ -15,6 +15,8 @@ gboolean write_to_file (const char *filename,
 {
     FILE *file;
 
+    g_debug ("%s: %s", filename, value);
+
     if (!g_file_test (filename, G_FILE_TEST_EXISTS)) {
         g_debug ("File doesn't exist: %s", filename);
         return FALSE;
@@ -27,7 +29,6 @@ gboolean write_to_file (const char *filename,
         return FALSE;
     }
 
-    g_debug ("%s -> %s", filename, value);
     fprintf (file, "%s", value);
 
     if (fclose (file) < 0) {
@@ -154,38 +155,6 @@ get_ufs_path(void)
         if (g_str_has_suffix (dir, "ufshc")) {
             return g_build_filename (
                 SOC_DIR, dir, NULL
-            );
-        }
-    }
-    return NULL;
-}
-
-char*
-get_remote_proc_path (const char *device)
-{
-    g_autoptr (GDir) remoteproc_dir = NULL;
-    const char *dir;
-
-    remoteproc_dir = g_dir_open (REMOTEPROC_DIR, 0, NULL);
-    if (remoteproc_dir == NULL) {
-        g_warning ("Can't find remoteproc sysfs directory: %s", SOC_DIR);
-        return NULL;
-    }
-
-    while ((dir = g_dir_read_name (remoteproc_dir)) != NULL) {
-        g_autofree char *name = g_build_filename (
-            REMOTEPROC_DIR, dir, "name", NULL
-        );
-        g_autofree char *contents = NULL;
-        g_autoptr(GError) error = NULL;
-        if (!g_file_get_contents (name, &contents, NULL, &error)) {
-            g_warning ("Failed to read remoteproc name: %s", error->message);
-            continue;
-        }
-
-        if (contents != NULL && g_strcmp0 (g_strchomp (contents), device) == 0) {
-            return g_build_filename (
-                REMOTEPROC_DIR, dir, "state", NULL
             );
         }
     }

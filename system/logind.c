@@ -49,7 +49,6 @@ on_logind_proxy_signal (GDBusProxy  *proxy,
                         GVariant    *parameters,
                         gpointer     user_data)
 {
-        Logind *self = LOGIND (user_data);
         gboolean is_about_to_suspend;
 
         if (g_strcmp0 (signal_name, "PrepareForSleep") != 0)
