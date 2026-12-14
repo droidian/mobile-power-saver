@@ -116,6 +116,7 @@ settings_class_init (SettingsClass *klass)
 static void
 settings_init (Settings *self)
 {
+    GSettings *power_settings = g_settings_new ("org.gnome.settings-daemon.plugins.power");
     self->priv = settings_get_instance_private (self);
 
     self->priv->settings = g_settings_new (APP_ID);
@@ -128,6 +129,14 @@ settings_init (Settings *self)
     );
 
     g_idle_add ((GSourceFunc) notify_settings, self);
+
+    /* Disable GNOME sleep */
+    g_settings_set_string (
+        power_settings, "sleep-inactive-ac-type", "nothing"
+    );
+    g_settings_set_string (
+        power_settings, "sleep-inactive-battery-type", "nothing"
+    );
 }
 
 /**
