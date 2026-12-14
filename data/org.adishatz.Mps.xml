@@ -18,11 +18,12 @@
       </method>
 
     <!--
-        StopDozing:
+        Suspend:
 
-        Ask Mps to stop dozing for a short period (less than 30 seconds)
+        Ask Mps to suspend system
       -->
-      <method name='StopDozing'>
+      <method name='Suspend'>
+        <arg direction='in' name='duration' type='i'/>
       </method>
 
       <!--
@@ -33,14 +34,5 @@
       <signal name='ScreenStateChanged'>
         <arg type='b' name='enabled'/>
       </signal>
-
-    <!--
-        StopDozing:
-
-        Signal emitted when StopDozing method has been called.
-      -->
-      <signal name='StopDozing'>
-      </signal>
-
    </interface>
 </node>

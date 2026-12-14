@@ -51,11 +51,6 @@ on_mps_proxy_signal (GDBusProxy  *proxy,
             0,
             enabled
         );
-    } else if (g_strcmp0 (signal_name, "StopDozing") == 0) {
-        Dozing *dozing = dozing_get_default ();
-
-        dozing_stop (dozing);
-        dozing_start (dozing);
     }
 }
 

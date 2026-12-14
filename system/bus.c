@@ -16,6 +16,7 @@
 enum
 {
     BUS_SETTING_CHANGED,
+    BUS_SUSPEND_SYSTEM,
     LAST_SIGNAL
 };
 
@@ -59,15 +60,16 @@ handle_method_call (GDBusConnection       *connection,
         g_dbus_method_invocation_return_value (
             invocation, NULL
         );
-    } else if (g_strcmp0 (method_name, "StopDozing") == 0) {
-        g_dbus_connection_emit_signal (
-            self->priv->adishatz_connection,
-            NULL,
-            ADISHATZ_DBUS_PATH,
-            ADISHATZ_DBUS_NAME,
-            "StopDozing",
-            NULL,
-            NULL
+    } else if (g_strcmp0 (method_name, "Suspend") == 0) {
+        gint duration;
+
+        g_variant_get (parameters, "(i)", &duration);
+
+        g_signal_emit(
+            self,
+            signals[BUS_SUSPEND_SYSTEM],
+            0,
+            duration
         );
 
         g_dbus_method_invocation_return_value (
@@ -226,6 +228,17 @@ bus_class_init (BusClass *klass)
         G_TYPE_NONE,
         1,
         G_TYPE_VARIANT
+    );
+
+    signals[BUS_SUSPEND_SYSTEM] = g_signal_new (
+        "bus-suspend-system",
+        G_OBJECT_CLASS_TYPE (object_class),
+        G_SIGNAL_RUN_LAST,
+        0,
+        NULL, NULL, NULL,
+        G_TYPE_NONE,
+        1,
+        G_TYPE_INT
     );
 }
 

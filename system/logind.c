@@ -42,10 +42,28 @@ G_DEFINE_TYPE_WITH_CODE (
 )
 
 static void
+on_bus_suspend_system (Bus      *bus,
+                       gint      duration,
+                       gpointer  user_data)
+{
+    Logind *self = LOGIND (user_data);
+
+    g_dbus_proxy_call_sync(
+        self->priv->manager_proxy,
+        "Suspend",
+        g_variant_new("(b)", FALSE),
+        G_DBUS_CALL_FLAGS_NONE,
+        -1,
+        NULL,
+        NULL
+    );
+}
+
+static void
 on_session_proxy_properties (GDBusProxy  *proxy,
-                            GVariant    *changed_properties,
-                            char       **invalidated_properties,
-                            gpointer     user_data)
+                             GVariant    *changed_properties,
+                             char       **invalidated_properties,
+                             gpointer     user_data)
 {
     Logind *self = LOGIND (user_data);
     GVariant *value;
@@ -222,7 +240,13 @@ logind_init (Logind *self)
 
     connect_logind (self);
     check_can_suspend (self);
-    g_warning("can suspend: %d", self->priv->can_suspend);
+
+    g_signal_connect (
+        bus_get_default (),
+        "bus-suspend-system",
+        G_CALLBACK (on_bus_suspend_system),
+        self
+    );
 }
 
 /**
