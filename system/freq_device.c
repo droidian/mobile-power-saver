@@ -39,8 +39,6 @@ write_node (FreqDevice *freq_device,
         NULL
     );
 
-    g_message ("%s -> %s", filename, freq);
-
     write_to_file (filename, freq);
 }
 
