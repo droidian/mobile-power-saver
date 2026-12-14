@@ -11,9 +11,11 @@
 #include "logind.h"
 #include "../common/define.h"
 
-#define LOGIND_DBUS_NAME       "org.freedesktop.login1"
-#define LOGIND_DBUS_PATH       "/org/freedesktop/login1/seat/seat0"
-#define LOGIND_DBUS_INTERFACE  "org.freedesktop.login1.Seat"
+#define LOGIND_DBUS_NAME               "org.freedesktop.login1"
+#define LOGIND_DBUS_PATH               "/org/freedesktop/login1"
+#define LOGIND_DBUS_SEAT_PATH          "/org/freedesktop/login1/seat/seat0"
+#define LOGIND_DBUS_MANAGER_INTERFACE  "org.freedesktop.login1.Manager"
+#define LOGIND_DBUS_SEAT_INTERFACE     "org.freedesktop.login1.Seat"
 #define LOGIND_DBUS_SESSION_INTERFACE  "org.freedesktop.login1.Session"
 
 /* signals */
@@ -26,7 +28,10 @@ enum
 static guint signals[LAST_SIGNAL];
 
 struct _LogindPrivate {
-    GDBusProxy *logind_proxy;
+    GDBusProxy *manager_proxy;
+    GDBusProxy *session_proxy;
+
+    gboolean can_suspend;
 };
 
 G_DEFINE_TYPE_WITH_CODE (
@@ -37,7 +42,7 @@ G_DEFINE_TYPE_WITH_CODE (
 )
 
 static void
-on_logind_proxy_properties (GDBusProxy  *proxy,
+on_session_proxy_properties (GDBusProxy  *proxy,
                             GVariant    *changed_properties,
                             char       **invalidated_properties,
                             gpointer     user_data)
@@ -73,12 +78,26 @@ connect_logind (Logind *self)
     const char *session_id;
     const char *session_path;
 
-    properties = g_dbus_proxy_new_for_bus_sync (
+    self->priv->manager_proxy = g_dbus_proxy_new_for_bus_sync (
         G_BUS_TYPE_SYSTEM,
         0,
         NULL,
         LOGIND_DBUS_NAME,
         LOGIND_DBUS_PATH,
+        LOGIND_DBUS_MANAGER_INTERFACE,
+        NULL,
+        &error
+    );
+
+    if (error != NULL)
+        g_error ("Can't contact Logind: %s", error->message);
+
+    properties = g_dbus_proxy_new_for_bus_sync (
+        G_BUS_TYPE_SYSTEM,
+        0,
+        NULL,
+        LOGIND_DBUS_NAME,
+        LOGIND_DBUS_SEAT_PATH,
         DBUS_PROPERTIES_INTERFACE,
         NULL,
         &error
@@ -92,7 +111,7 @@ connect_logind (Logind *self)
         "Get",
         g_variant_new (
             "(ss)",
-            LOGIND_DBUS_INTERFACE,
+            LOGIND_DBUS_SEAT_INTERFACE,
             "ActiveSession"
         ),
         G_DBUS_CALL_FLAGS_NONE,
@@ -109,7 +128,7 @@ connect_logind (Logind *self)
 
     g_message("Logind session path: %s", session_path);
 
-    self->priv->logind_proxy = g_dbus_proxy_new_for_bus_sync (
+    self->priv->session_proxy = g_dbus_proxy_new_for_bus_sync (
         G_BUS_TYPE_SYSTEM,
         0,
         NULL,
@@ -124,11 +143,37 @@ connect_logind (Logind *self)
         g_error ("Can't contact Logind: %s", error->message);
 
     g_signal_connect (
-        self->priv->logind_proxy,
+        self->priv->session_proxy,
         "g-properties-changed",
-        G_CALLBACK (on_logind_proxy_properties),
+        G_CALLBACK (on_session_proxy_properties),
         self
     );
+}
+
+static void
+check_can_suspend (Logind *self)
+{
+    g_autoptr (GError) error = NULL;
+    g_autoptr(GVariant) value = NULL;
+    g_autofree char *can_suspend = NULL;
+
+    value = g_dbus_proxy_call_sync(
+        self->priv->manager_proxy,
+        "CanSuspend",
+        NULL,
+        G_DBUS_CALL_FLAGS_NONE,
+        -1,
+        NULL,
+        &error
+    );
+
+    if (error != NULL) {
+        g_error ("Can't contact Logind: %s", error->message);
+        return;
+    }
+
+    g_variant_get(value, "(s)", &can_suspend);
+    self->priv->can_suspend = g_strcmp0 (can_suspend, "yes") == 0;
 }
 
 static void
@@ -136,7 +181,7 @@ logind_dispose (GObject *logind)
 {
     Logind *self = LOGIND (logind);
 
-    g_clear_object (&self->priv->logind_proxy);
+    g_clear_object (&self->priv->session_proxy);
 
     G_OBJECT_CLASS (logind_parent_class)->dispose (logind);
 }
@@ -173,7 +218,11 @@ logind_init (Logind *self)
 {
     self->priv = logind_get_instance_private (self);
 
+    self->priv->can_suspend = FALSE;
+
     connect_logind (self);
+    check_can_suspend (self);
+    g_warning("can suspend: %d", self->priv->can_suspend);
 }
 
 /**
