@@ -74,9 +74,8 @@ add_alarm (Clocks   *self,
 
         datetime = g_date_time_new_from_iso8601 (ring_time, NULL);
         timestamp = g_date_time_to_unix (datetime);
-        if (timestamp < self->priv->timestamp)
+        if (self->priv->timestamp == 0 || timestamp < self->priv->timestamp)
             self->priv->timestamp = timestamp;
-
     }
 }
 
@@ -149,7 +148,10 @@ static void update_keyfile_alarms (Clocks *self)
         &error
     );
 
+    self->priv->timestamp = 0;
+
     update_alarms (self, alarms);
+
     g_variant_unref (alarms);
 }
 
@@ -160,8 +162,12 @@ on_gsettings_changed (GSettings *g_settings,
 {
     Clocks *self = CLOCKS (user_data);
 
-    if (g_strcmp0 (key, "alarms") == 0)
+
+
+    if (g_strcmp0 (key, "alarms") == 0) {
+        self->priv->timestamp = 0;
         update_gsettings_alarms (self);
+    }
 }
 
 static void

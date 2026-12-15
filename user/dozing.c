@@ -9,6 +9,7 @@
 #include <gio/gio.h>
 
 #include "bus.h"
+#include "clocks.h"
 #include "config.h"
 #include "dozing.h"
 #include "modem.h"
@@ -39,6 +40,7 @@
 #define DOZING_FULL_SLEEP         20
 #define DOZING_FULL_MAINTENANCE   20
 #define MODEM_APPLY_DELAY 500
+#define ALARM_DELAY 60
 
 enum DozingType {
     DOZING_LIGHT_1,
@@ -52,6 +54,7 @@ enum DozingType {
 
 struct _DozingPrivate {
     GList *apps;
+    Clocks *clocks;
     Mpris *mpris;
     Modem  *modem;
     NetworkManager *network_manager;
@@ -207,7 +210,13 @@ unfreeze_services (Dozing *self)
 static gboolean
 suspend_system (Dozing *self)
 {
+    g_autoptr(GDateTime) now_datetime = g_date_time_new_now_utc ();
+    gint64 now_timestamp = g_date_time_to_unix (now_datetime);
+    gint64 next_alarm = clocks_get_next_alarm (self->priv->clocks);
+    guint sleep_timeout = get_sleep (self);
     gboolean data_used;
+
+    self->priv->timeout_id = 0;
 
     network_manager_modem_stop_monitoring (
         self->priv->network_manager_modem
@@ -217,7 +226,14 @@ suspend_system (Dozing *self)
     );
 
     if (!mpris_can_freeze (self->priv->mpris, NULL)) {
-        freeze_apps (self);
+        freeze (self);
+        return FALSE;
+    }
+
+    if (next_alarm != 0 &&
+            now_timestamp + sleep_timeout >  next_alarm - ALARM_DELAY) {
+        g_message ("Ignore suspend, alarm coming");
+        freeze (self);
         return FALSE;
     }
 
@@ -226,9 +242,7 @@ suspend_system (Dozing *self)
         return FALSE;
     }
 
-    self->priv->timeout_id = 0;
-
-    g_message("Suspend system");
+    g_message ("Suspend system");
     bus_suspend_system (bus_get_default (), get_sleep (self));
     queue_next_freeze (self);
 
@@ -353,6 +367,7 @@ dozing_dispose (GObject *dozing)
 {
     Dozing *self = DOZING (dozing);
 
+    g_clear_object (&self->priv->clocks);
     g_clear_object (&self->priv->network_manager);
     g_clear_object (&self->priv->modem);
     g_clear_object (&self->priv->mpris);
@@ -389,6 +404,7 @@ dozing_init (Dozing *self)
 {
     self->priv = dozing_get_instance_private (self);
 
+    self->priv->clocks = CLOCKS (clocks_new ());
     self->priv->network_manager = NETWORK_MANAGER (network_manager_new ());
     self->priv->network_manager_modem = NETWORK_MANAGER_MODEM (
         network_manager_modem_new ()
