@@ -16,6 +16,10 @@
 #define LOGIND_DBUS_SEAT_INTERFACE     "org.freedesktop.login1.Seat"
 #define LOGIND_DBUS_SESSION_INTERFACE  "org.freedesktop.login1.Session"
 
+#define MUTTER_DBUS_NAME               "org.gnome.Mutter.DisplayConfig"
+#define MUTTER_DBUS_PATH               "/org/gnome/Mutter/DisplayConfig"
+#define MUTTER_DBUS_INTERFACE          "org.gnome.Mutter.DisplayConfig"
+
 /* signals */
 enum
 {
@@ -38,10 +42,10 @@ G_DEFINE_TYPE_WITH_CODE (
 )
 
 static void
-on_session_proxy_properties (GDBusProxy  *proxy,
-                             GVariant    *changed_properties,
-                             char       **invalidated_properties,
-                             gpointer     user_data)
+on_proxy_properties (GDBusProxy  *proxy,
+                     GVariant    *changed_properties,
+                     char       **invalidated_properties,
+                     gpointer     user_data)
 {
     ScreenState *self = SCREEN_STATE (user_data);
     GVariant *value;
@@ -58,8 +62,15 @@ on_session_proxy_properties (GDBusProxy  *proxy,
                 0,
                 !idle_hint
             );
+        } else if (g_strcmp0 (property, "PowerSaveMode") == 0) {
+            gint powersave_mode = g_variant_get_int32 (value);
+            g_signal_emit(
+                self,
+                signals[SCREEN_STATE_CHANGED],
+                0,
+                powersave_mode == 0
+            );
         }
-
         g_variant_unref (value);
     }
 }
@@ -67,7 +78,35 @@ on_session_proxy_properties (GDBusProxy  *proxy,
 static gboolean
 connect_mutter (ScreenState *self)
 {
-    return FALSE;
+    g_autoptr (GError) error = NULL;
+    g_autofree char *owner = NULL;
+
+    self->priv->mutter_proxy = g_dbus_proxy_new_for_bus_sync (
+        G_BUS_TYPE_SESSION,
+        0,
+        NULL,
+        MUTTER_DBUS_NAME,
+        MUTTER_DBUS_PATH,
+        MUTTER_DBUS_INTERFACE,
+        NULL,
+        &error
+    );
+
+    if (error != NULL)
+        g_error ("D-Bus: %s", error->message);
+
+    owner = g_dbus_proxy_get_name_owner(self->priv->mutter_proxy);
+    if (owner == NULL)
+        return FALSE;
+
+    g_signal_connect (
+        self->priv->mutter_proxy,
+        "g-properties-changed",
+        G_CALLBACK (on_proxy_properties),
+        self
+    );
+
+    return TRUE;
 }
 
 static void
@@ -92,7 +131,7 @@ connect_logind (ScreenState *self)
     );
 
     if (error != NULL)
-        g_error ("Can't contact Logind: %s", error->message);
+        g_error ("D-Bus: %s", error->message);
 
     value = g_dbus_proxy_call_sync(
         properties,
@@ -133,7 +172,7 @@ connect_logind (ScreenState *self)
     g_signal_connect (
         self->priv->session_proxy,
         "g-properties-changed",
-        G_CALLBACK (on_session_proxy_properties),
+        G_CALLBACK (on_proxy_properties),
         self
     );
 }
@@ -188,7 +227,9 @@ screen_state_init (ScreenState *self)
     self->priv->session_proxy = NULL;
     self->priv->mutter_proxy = NULL;
 
-    connect_logind (self);
+    if (!connect_mutter (self)) {
+        connect_logind (self);
+    }
 }
 
 /**
