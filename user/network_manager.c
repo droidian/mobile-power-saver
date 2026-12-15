@@ -269,12 +269,12 @@ on_network_manager_proxy_properties (GDBusProxy  *proxy,
     while (g_variant_iter_next (&i, "{&sv}", &property, &value)) {
         if (g_strcmp0 (property, "PrimaryConnectionType") == 0) {
             set_connection_type (self, value);
-        } else if (g_strcmp0 (property, "ActiveAccessPoint") == 0) {
-            const char *object_path = NULL;
+        } else if (g_strcmp0 (property, "Mode") == 0) {
+            guint mode;
 
-            g_variant_get (value, "&o", &object_path);
+            g_variant_get (value, "u", &mode);
 
-            self->priv->access_point = g_strcmp0 (object_path, "/") != 0;
+            self->priv->access_point = mode == 3;
             g_debug ("Access point: %d", self->priv->access_point);
         }
         g_variant_unref (value);
@@ -437,3 +437,4 @@ network_manager_has_ap (NetworkManager *self)
 {
     return self->priv->access_point;
 }
+
