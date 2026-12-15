@@ -76,8 +76,8 @@ G_DEFINE_TYPE_WITH_CODE (
 )
 
 static gboolean suspend_system (Dozing *self);
-static gboolean freeze_apps (Dozing *self);
-static gboolean unfreeze_apps (Dozing *self);
+static gboolean freeze (Dozing *self);
+static gboolean unfreeze (Dozing *self);
 
 static guint
 get_maintenance (Dozing *self)
@@ -119,7 +119,7 @@ queue_next_freeze (Dozing *self)
     } else {
         self->priv->timeout_id = g_timeout_add_seconds (
             get_maintenance (self),
-            (GSourceFunc) freeze_apps,
+            (GSourceFunc) freeze,
             self
         );
     }
@@ -161,6 +161,33 @@ freeze_services (Dozing *self)
                    g_variant_new ("b", TRUE));
 
     services_freeze (self->priv->services, self->priv->suspend_services);
+}
+
+static void
+freeze_apps (Dozing *self)
+{
+    const char *app;
+
+    if (self->priv->apps != NULL) {
+        g_message("Freezing apps");
+        GFOREACH (self->priv->apps, app) {
+            if (!mpris_can_freeze (self->priv->mpris, app)) {
+                continue;
+            }
+            if (settings_can_freeze_app (settings_get_default (), app))
+                write_to_file (app, "1");
+        }
+    }
+}
+
+static void
+unfreeze_apps (Dozing *self)
+{
+    const char *app;
+
+    g_message("Unfreezing apps");
+    GFOREACH (self->priv->apps, app)
+        write_to_file (app, "0");
 }
 
 static void
@@ -209,10 +236,8 @@ suspend_system (Dozing *self)
 }
 
 static gboolean
-freeze_apps (Dozing *self)
+freeze (Dozing *self)
 {
-    Bus *bus = bus_get_default ();
-    const char *app;
     gboolean data_used;
     gboolean apps_active = FALSE;
 
@@ -223,17 +248,7 @@ freeze_apps (Dozing *self)
         self->priv->network_manager_modem
     );
 
-    if (self->priv->apps != NULL) {
-        g_message("Freezing apps");
-        GFOREACH (self->priv->apps, app) {
-            if (!mpris_can_freeze (self->priv->mpris, app)) {
-                apps_active = TRUE;
-                continue;
-            }
-            if (settings_can_freeze_app (settings_get_default (), app))
-                write_to_file (app, "1");
-        }
-    }
+    freeze_apps (self);
 
     if (apps_active) {
         g_message ("Active apps: Keep little cluster active");
@@ -254,7 +269,7 @@ freeze_apps (Dozing *self)
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
     self->priv->timeout_id = g_timeout_add_seconds (
         get_sleep (self),
-        (GSourceFunc) unfreeze_apps,
+        (GSourceFunc) unfreeze,
         self
     );
 
@@ -262,10 +277,8 @@ freeze_apps (Dozing *self)
 }
 
 static gboolean
-unfreeze_apps (Dozing *self)
+unfreeze (Dozing *self)
 {
-    const char *app;
-
     powersave_modem (self, FALSE);
 
     unfreeze_services (self);
@@ -274,9 +287,7 @@ unfreeze_apps (Dozing *self)
         self->priv->network_manager_modem
     );
 
-    g_message("Unfreezing apps");
-    GFOREACH (self->priv->apps, app)
-        write_to_file (app, "0");
+   unfreeze_apps (self);
 
     queue_next_freeze (self);
 
@@ -467,12 +478,14 @@ dozing_start (Dozing  *self)
 {
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 
+    g_message ("Start dozing");
+
     self->priv->apps = get_applications();
 
     self->priv->type = DOZING_LIGHT_1;
     self->priv->timeout_id = g_timeout_add_seconds (
         DOZING_PRE_SLEEP,
-        (GSourceFunc) freeze_apps,
+        (GSourceFunc) freeze,
         self
     );
 
@@ -489,9 +502,9 @@ dozing_start (Dozing  *self)
 void
 dozing_stop (Dozing  *self)
 {
-    const char *app;
-
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
+
+    g_message ("Stop dozing");
 
     powersave_modem (self, FALSE);
 
@@ -501,12 +514,8 @@ dozing_stop (Dozing  *self)
         self->priv->network_manager_modem
     );
 
-    g_message("Unfreezing apps");
-    GFOREACH (self->priv->apps, app)
-        write_to_file (app, "0");
+    unfreeze_apps (self);
 
     g_list_free_full (self->priv->apps, g_free);
     self->priv->apps = NULL;
 }
-
-
