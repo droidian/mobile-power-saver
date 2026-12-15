@@ -64,6 +64,14 @@ kernel_settings_init (KernelSettings *self)
     self->priv->little_cpu_mask = g_strdup_printf ("%x", get_little_cpu_mask ());
     self->priv->all_cpu_mask = g_strdup_printf ("%x", get_all_cpu_mask ());
 
+    /* Waking up from suspend for incoming data from the modem
+     * TODO: SDM845 only, how can I detect this?
+     */
+    write_to_file(
+        "/sys/devices/platform/soc@0/4080000.remoteproc/remoteproc/remoteproc3/4080000.remoteproc:glink-edge/4080000.remoteproc:glink-edge.IPCRTR.-1.-1/power/wakeup",
+        "enabled"
+    );
+
     /* Splits the memory bus usage between different components to optimize power consumption */
     write_to_file (
         "/sys/class/kgsl/kgsl-3d0/bus_split", "1"
