@@ -224,13 +224,6 @@ manager_init (Manager *self)
     self->priv->suspend_bluetooth_services = NULL;
 
     g_signal_connect (
-        logind_get_default (),
-        "screen-state-changed",
-        G_CALLBACK (on_screen_state_changed),
-        self
-    );
-
-    g_signal_connect (
         bus_get_default (),
         "bus-setting-changed",
         G_CALLBACK (on_bus_setting_changed),

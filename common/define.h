@@ -12,6 +12,7 @@
 #define CGROUPS_SYSTEM_SERVICES_DIR "/sys/fs/cgroup/system.slice"
 #define SOC_DIR "/sys/devices/platform/soc@0"
 #define DBUS_PROPERTIES_INTERFACE "org.freedesktop.DBus.Properties"
+#define DRM_DIR "/sys/class/drm"
 
 typedef enum {
     POWER_PROFILE_POWER_SAVER,
