@@ -62,7 +62,7 @@ on_bus_powersave_system (Bus *bus,
         g_message(enabled ? "Enable powersaving" : "Disable powersaving");
 
         devfreq_set_powersave (self->priv->devfreq, enabled);
-        //kernel_settings_set_powersave (self->priv->kernel_settings, enabled);
+        kernel_settings_set_powersave (self->priv->kernel_settings, enabled);
 
 #ifdef WIFI_ENABLED
         if (self->priv->radio_power_saving)
