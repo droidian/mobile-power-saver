@@ -1,6 +1,7 @@
 mps_sources = [
   'bluetooth.c',
   'bus.c',
+  'clocks.c',
   'dozing.c',
   'main.c',
   'manager.c',
