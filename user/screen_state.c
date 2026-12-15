@@ -153,7 +153,7 @@ connect_logind (ScreenState *self)
     g_variant_get (value, "(v)", &inner_value);
     g_variant_get(inner_value, "(&s&o)", &session_id, &session_path);
 
-    g_message("Logind session path: %s", session_path);
+    g_debug("Logind session path: %s", session_path);
 
     self->priv->session_proxy = g_dbus_proxy_new_for_bus_sync (
         G_BUS_TYPE_SYSTEM,

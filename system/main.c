@@ -11,7 +11,6 @@
 
 #include "bus.h"
 #include "kernel_settings.h"
-#include "logind.h"
 #include "manager.h"
 
 static GMainLoop *loop;
@@ -59,7 +58,6 @@ main (gint argc, char * argv[])
 
     g_clear_pointer (&loop, g_main_loop_unref);
     g_clear_object (&manager);
-    logind_free_default ();
     bus_free_default ();
 
     return EXIT_SUCCESS;
