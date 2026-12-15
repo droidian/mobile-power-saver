@@ -24,21 +24,13 @@
 #include "../common/services.h"
 #include "../common/utils.h"
 
-/* #define DOZING_PRE_SLEEP          10 */
-/* #define DOZING_LIGHT_SLEEP        300 */
-/* #define DOZING_LIGHT_MAINTENANCE  20 */
-/* #define DOZING_MEDIUM_SLEEP       600 */
-/* #define DOZING_MEDIUM_MAINTENANCE 30 */
-/* #define DOZING_FULL_SLEEP         1200 */
-/* #define DOZING_FULL_MAINTENANCE   40 */
-/* #define MODEM_APPLY_DELAY 500 */
 #define DOZING_PRE_SLEEP          10
-#define DOZING_LIGHT_SLEEP        20
+#define DOZING_LIGHT_SLEEP        300
 #define DOZING_LIGHT_MAINTENANCE  20
-#define DOZING_MEDIUM_SLEEP       20
-#define DOZING_MEDIUM_MAINTENANCE 20
-#define DOZING_FULL_SLEEP         20
-#define DOZING_FULL_MAINTENANCE   20
+#define DOZING_MEDIUM_SLEEP       600
+#define DOZING_MEDIUM_MAINTENANCE 30
+#define DOZING_FULL_SLEEP         1200
+#define DOZING_FULL_MAINTENANCE   40
 #define MODEM_APPLY_DELAY 500
 #define ALARM_DELAY 60
 
