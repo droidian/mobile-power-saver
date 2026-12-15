@@ -53,25 +53,23 @@ G_DEFINE_TYPE_WITH_CODE (
 )
 
 static void
-on_screen_state_changed (Logind logind,
-                         gboolean screen_on,
+on_bus_powersave_system (Bus *bus,
+                         gboolean enabled,
                          gpointer user_data)
 {
     Manager *self = MANAGER (user_data);
 
     if (self->priv->screen_off_power_saving) {
-        bus_screen_state_changed (bus_get_default (), screen_on);
-
-        devfreq_set_powersave (self->priv->devfreq, !screen_on);
-        kernel_settings_set_powersave (self->priv->kernel_settings, !screen_on);
+        devfreq_set_powersave (self->priv->devfreq, enabled);
+        kernel_settings_set_powersave (self->priv->kernel_settings, enabled);
 
 #ifdef WIFI_ENABLED
         if (self->priv->radio_power_saving)
-            wifi_set_powersave (self->priv->wifi, !screen_on);
+            wifi_set_powersave (self->priv->wifi, enabled);
 #endif
-        cpufreq_set_powersave (self->priv->cpufreq, !screen_on, screen_on);
-        cpuset_set_powersave (self->priv->cpuset, !screen_on);
-        ufs_set_powersave (self->priv->ufs, !screen_on);
+        cpufreq_set_powersave (self->priv->cpufreq, enabled, !enabled);
+        cpuset_set_powersave (self->priv->cpuset, enabled);
+        ufs_set_powersave (self->priv->ufs, enabled);
     }
 }
 
@@ -139,9 +137,9 @@ manager_dispose (GObject *manager)
 {
     Manager *self = MANAGER (manager);
 
-    on_screen_state_changed (
-        *logind_get_default (),
-        TRUE,
+    on_bus_powersave_system (
+        bus_get_default (),
+        FALSE,
         manager
     );
 
@@ -227,6 +225,13 @@ manager_init (Manager *self)
         bus_get_default (),
         "bus-setting-changed",
         G_CALLBACK (on_bus_setting_changed),
+        self
+    );
+
+    g_signal_connect (
+        bus_get_default (),
+        "bus-powersave-system",
+        G_CALLBACK (on_bus_powersave_system),
         self
     );
 }

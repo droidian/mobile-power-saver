@@ -27,13 +27,13 @@
       </method>
 
       <!--
-        ScreenStateChanged:
+        PowersaveSystem:
 
-        Signal emitted when screen state changed.
+        Move system to power saving mode
       -->
-      <signal name='ScreenStateChanged'>
-        <arg type='b' name='enabled'/>
-      </signal>
+      <method name='PowersaveSystem'>
+        <arg direction='in' name='enabled' type='b'/>
+      </method>
 
     <!--
         SystemAboutToSuspend:

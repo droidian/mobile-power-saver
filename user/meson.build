@@ -9,6 +9,7 @@ mps_sources = [
   'network_manager.c',
   'network_manager_modem.c',
   'settings.c',
+  'screen_state.c',
   '../common/services.c',
   '../common/utils.c'
 ]

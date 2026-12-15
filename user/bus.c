@@ -41,18 +41,7 @@ on_mps_proxy_signal (GDBusProxy  *proxy,
 {
     Bus *self = BUS (user_data);
 
-    if (g_strcmp0 (signal_name, "ScreenStateChanged") == 0) {
-        gboolean enabled;
-
-        g_variant_get (parameters, "(b)", &enabled);
-
-        g_signal_emit(
-            self,
-            signals[SCREEN_STATE_CHANGED],
-            0,
-            enabled
-        );
-    } else if (g_strcmp0 (signal_name, "SystemAboutToSuspend") == 0) {
+    if (g_strcmp0 (signal_name, "SystemAboutToSuspend") == 0) {
         gboolean about_to_suspend;
 
         g_variant_get (parameters, "(b)", &about_to_suspend);
@@ -187,6 +176,35 @@ bus_suspend_system (Bus*self,
 
     if (error != NULL)
         g_warning ("Error suspending system: %s", error->message);
+}
+
+/**
+ * bus_powersave_system:
+ *
+ * Enable power saving for system
+ *
+ * @self: a #Bus
+ * @enabled: If TRUE, powersaving will be enabled
+ */
+void
+bus_powersave_system (Bus      *self,
+                      gboolean  enabled)
+{
+    g_autoptr (GError) error = NULL;
+    g_autoptr (GVariant) result = NULL;
+
+    result = g_dbus_proxy_call_sync (
+        self->priv->mps_proxy,
+        "PowersaveSystem",
+        g_variant_new ("(b)", enabled),
+        G_DBUS_CALL_FLAGS_NONE,
+        -1,
+        NULL,
+        &error
+    );
+
+    if (error != NULL)
+        g_warning ("Error enabling powersaving: %s", error->message);
 }
 
 /**

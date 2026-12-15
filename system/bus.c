@@ -17,6 +17,7 @@ enum
 {
     BUS_SETTING_CHANGED,
     BUS_SUSPEND_SYSTEM,
+    BUS_POWERSAVE_SYSTEM,
     LAST_SIGNAL
 };
 
@@ -70,6 +71,21 @@ handle_method_call (GDBusConnection       *connection,
             signals[BUS_SUSPEND_SYSTEM],
             0,
             duration
+        );
+
+        g_dbus_method_invocation_return_value (
+            invocation, NULL
+        );
+    } else if (g_strcmp0 (method_name, "PowersaveSystem") == 0) {
+        gboolean enabled;
+
+        g_variant_get (parameters, "(b)", &enabled);
+
+        g_signal_emit(
+            self,
+            signals[BUS_POWERSAVE_SYSTEM],
+            0,
+            enabled
         );
 
         g_dbus_method_invocation_return_value (
@@ -240,6 +256,17 @@ bus_class_init (BusClass *klass)
         1,
         G_TYPE_BOOLEAN
     );
+
+    signals[BUS_POWERSAVE_SYSTEM] = g_signal_new (
+        "bus-powersave-system",
+        G_OBJECT_CLASS_TYPE (object_class),
+        G_SIGNAL_RUN_LAST,
+        0,
+        NULL, NULL, NULL,
+        G_TYPE_NONE,
+        1,
+        G_TYPE_BOOLEAN
+    );
 }
 
 static void
@@ -307,28 +334,6 @@ bus_free_default (void)
         g_clear_object (&default_bus);
         default_bus = NULL;
     }
-}
-
-/**
- * bus_screen_state_changed:
- * @self: a #Bus
- * @enabled: True if screen enabled
- *
- * Send a signal about screen state change
- **/
-void
-bus_screen_state_changed (Bus      *self,
-                          gboolean  enabled)
-{
-    g_dbus_connection_emit_signal (
-        self->priv->adishatz_connection,
-        NULL,
-        ADISHATZ_DBUS_PATH,
-        ADISHATZ_DBUS_NAME,
-        "ScreenStateChanged",
-        g_variant_new ("(b)", enabled),
-        NULL
-    );
 }
 
 /**

@@ -13,9 +13,11 @@
 #include "manager.h"
 #include "mpris.h"
 #include "settings.h"
+#include "screen_state.h"
 
 struct _ManagerPrivate {
     Bluetooth *bluetooth;
+    ScreenState *screen_state;
 
     gboolean screen_off_power_saving;
     gboolean bluetooth_power_saving;
@@ -57,6 +59,7 @@ on_screen_state_changed (Bus      *bus,
 
     if (self->priv->screen_off_power_saving) {
         g_message("Screen state: %d", screen_on);
+
         if (screen_on) {
             dozing_stop (dozing_get_default ());
         } else {
@@ -66,13 +69,19 @@ on_screen_state_changed (Bus      *bus,
         if (self->priv->bluetooth_power_saving) {
             bluetooth_set_powersave (self->priv->bluetooth, !screen_on);
         }
+        bus_powersave_system (bus_get_default (), !screen_on);
     }
 }
 
 static void
 manager_dispose (GObject *manager)
 {
+    Manager *self = MANAGER (manager);
+
     dozing_stop (dozing_get_default ());
+
+    g_clear_object (&self->priv->bluetooth);
+    g_clear_object (&self->priv->screen_state);
 
     G_OBJECT_CLASS (manager_parent_class)->dispose (manager);
 }
@@ -99,6 +108,7 @@ manager_init (Manager *self)
     self->priv = manager_get_instance_private (self);
 
     self->priv->bluetooth = BLUETOOTH (bluetooth_new ());
+    self->priv->screen_state = SCREEN_STATE (screen_state_new ());
 
     self->priv->screen_off_power_saving = TRUE;
     self->priv->bluetooth_power_saving = TRUE;
@@ -107,7 +117,7 @@ manager_init (Manager *self)
     dozing_get_default ();
 
     g_signal_connect (
-        bus_get_default (),
+        self->priv->screen_state,
         "screen-state-changed",
         G_CALLBACK (on_screen_state_changed),
         self
