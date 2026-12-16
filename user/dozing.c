@@ -259,7 +259,7 @@ freeze (Dozing *self)
     if (apps_active) {
         g_message ("Active apps: Keep little cluster active");
     } else {
-        bus_set_value (bus,
+        bus_set_value (bus_get_default (),
                        "little-cluster-powersave",
                        g_variant_new ("b", TRUE));
     }
