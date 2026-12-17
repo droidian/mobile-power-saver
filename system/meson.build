@@ -7,6 +7,7 @@ mps_sources = [
   'devfreq_device.c',
   'freq_device.c',
   'kernel_settings.c',
+  'logind.c',
   'main.c',
   'manager.c',
   'rtc-alarm.c',

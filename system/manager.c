@@ -13,6 +13,7 @@
 #include "config.h"
 #include "devfreq.h"
 #include "kernel_settings.h"
+#include "logind.h"
 #include "manager.h"
 #include "ufs.h"
 
@@ -59,8 +60,6 @@ on_bus_powersave_system (Bus *bus,
     Manager *self = MANAGER (user_data);
 
     if (self->priv->screen_off_power_saving) {
-        g_message(enabled ? "Enable powersaving" : "Disable powersaving");
-
         devfreq_set_powersave (self->priv->devfreq, enabled);
         kernel_settings_set_powersave (self->priv->kernel_settings, enabled);
 
@@ -254,4 +253,3 @@ manager_new (void)
 
     return manager;
 }
-

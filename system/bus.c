@@ -6,7 +6,6 @@
 
 #include "bus.h"
 #include "config.h"
-#include "rtc-alarm.h"
 #include "../common/define.h"
 #include "../common/utils.h"
 
@@ -30,7 +29,6 @@ struct _BusPrivate {
     guint adishatz_owner_id;
 
     PowerProfile power_profile;
-    RtcAlarm *rtc_alarm;
 };
 
 G_DEFINE_TYPE_WITH_CODE (Bus, bus, G_TYPE_OBJECT,
@@ -46,9 +44,7 @@ handle_method_call (GDBusConnection       *connection,
                     GDBusMethodInvocation *invocation,
                     gpointer               user_data)
 {
-    Bus *self = BUS (user_data);
-
-    g_debug ("Bus: %s%s", method_name, g_variant_print(parameters, FALSE));
+    Bus *self = user_data;
 
     if (g_strcmp0 (method_name, "Set") == 0) {
         const char *setting;
@@ -70,9 +66,12 @@ handle_method_call (GDBusConnection       *connection,
 
         g_variant_get (parameters, "(i)", &duration);
 
-        rtc_alarm_add (self->priv->rtc_alarm, duration);
-        write_to_file("/sys/power/state", "freeze");
-        rtc_alarm_clear (self->priv->rtc_alarm);
+        g_signal_emit(
+            self,
+            signals[BUS_SUSPEND_SYSTEM],
+            0,
+            duration
+        );
 
         g_dbus_method_invocation_return_value (
             invocation, NULL
@@ -217,7 +216,6 @@ bus_dispose (GObject *bus)
       &self->priv->adishatz_introspection_data, g_dbus_node_info_unref
     );
     g_clear_object (&self->priv->adishatz_connection);
-    g_clear_object (&self->priv->rtc_alarm);
 
     G_OBJECT_CLASS (bus_parent_class)->dispose (bus);
 }
@@ -256,7 +254,7 @@ bus_class_init (BusClass *klass)
         NULL, NULL, NULL,
         G_TYPE_NONE,
         1,
-        G_TYPE_INT
+        G_TYPE_BOOLEAN
     );
 
     signals[BUS_POWERSAVE_SYSTEM] = g_signal_new (
@@ -275,8 +273,6 @@ static void
 bus_init (Bus *self)
 {
     self->priv = bus_get_instance_private (self);
-
-    self->priv->rtc_alarm = RTC_ALARM (rtc_alarm_new ());
 
     self->priv->adishatz_introspection_data = bus_init_path (
         ADISHATZ_DBUS_NAME,
@@ -338,4 +334,26 @@ bus_free_default (void)
         g_clear_object (&default_bus);
         default_bus = NULL;
     }
+}
+
+/**
+ * bus_system_about_to_suspend:
+ * @self: a #Bus
+ * @about_to_suspend: True if system about to suspend
+ *
+ * Send a signal about system suspend
+ **/
+void
+bus_system_about_to_suspend (Bus      *self,
+                             gboolean  about_to_suspend)
+{
+    g_dbus_connection_emit_signal (
+        self->priv->adishatz_connection,
+        NULL,
+        ADISHATZ_DBUS_PATH,
+        ADISHATZ_DBUS_NAME,
+        "SystemAboutToSuspend",
+        g_variant_new ("(b)", about_to_suspend),
+        NULL
+    );
 }

@@ -44,9 +44,10 @@ struct _BusClass {
 GType       bus_get_type                (void) G_GNUC_CONST;
 GObject*    bus_new                     (void);
 Bus        *bus_get_default             (void);
+void        bus_system_about_to_suspend (Bus      *self,
+                                         gboolean  about_to_suspend);
 void        bus_free_default            (void);
 
 G_END_DECLS
 
 #endif
-

@@ -39,10 +39,20 @@ on_mps_proxy_signal (GDBusProxy  *proxy,
                      GVariant    *parameters,
                      gpointer     user_data)
 {
-    /* Bus *self = BUS (user_data); */
+    Bus *self = BUS (user_data);
 
-    /* if (g_strcmp0 (signal_name, "") == 0) { */
-    /* } */
+    if (g_strcmp0 (signal_name, "SystemAboutToSuspend") == 0) {
+        gboolean about_to_suspend;
+
+        g_variant_get (parameters, "(b)", &about_to_suspend);
+
+        g_signal_emit(
+            self,
+            signals[SYSTEM_ABOUT_TO_SUSPEND],
+            0,
+            about_to_suspend
+        );
+    }
 }
 
 static void
@@ -244,4 +254,3 @@ bus_get_default (void)
     }
     return default_bus;
 }
-

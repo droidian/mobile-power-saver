@@ -99,13 +99,9 @@ get_sleep (Dozing *self)
 static void
 queue_next_freeze (Dozing *self)
 {
-    gboolean should_suspend = !network_manager_has_ap (
-        self->priv->network_manager
-    ) && settings_should_suspend_system (settings_get_default ());
-
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 
-    if (should_suspend) {
+    if (settings_should_suspend_system (settings_get_default ())) {
         self->priv->timeout_id = g_timeout_add_seconds (
             get_maintenance (self),
             (GSourceFunc) suspend_system,
@@ -218,25 +214,24 @@ suspend_system (Dozing *self)
     );
 
     if (!mpris_can_freeze (self->priv->mpris, NULL)) {
+        g_message ("Ignore suspend: active playback");
         freeze (self);
         return FALSE;
     }
 
     if (next_alarm != 0 &&
             now_timestamp + sleep_timeout >  next_alarm - ALARM_DELAY) {
-        g_message ("Ignore suspend, alarm coming");
+        g_message ("Ignore suspend: alarm coming");
+        freeze (self);
+        return FALSE;
+
+    if (data_used) {
+        g_message ("Active modem: do not suspend");
         freeze (self);
         return FALSE;
     }
 
-    if (data_used) {
-        g_message ("Active modem: keep data alive");
-        return FALSE;
-    }
-
-    g_message ("Suspend system");
     bus_suspend_system (bus_get_default (), get_sleep (self));
-    queue_next_freeze (self);
 
     return FALSE;
 }
@@ -298,6 +293,24 @@ unfreeze (Dozing *self)
     queue_next_freeze (self);
 
     return FALSE;
+}
+
+static void
+on_system_about_to_suspend (Bus      *bus,
+                            gboolean  about_to_suspend,
+                            gpointer  user_data)
+{
+    Dozing *self = DOZING (user_data);
+
+    if (about_to_suspend) {
+        g_message("Suspending system");
+    } else {
+        g_message("Resuming system");
+        network_manager_modem_start_monitoring (
+            self->priv->network_manager_modem
+        );
+        queue_next_freeze (self);
+    }
 }
 
 static gboolean
@@ -434,6 +447,14 @@ dozing_init (Dozing *self)
         G_CALLBACK (on_connection_type_wifi),
         self
     );
+
+    g_signal_connect (
+        bus_get_default (),
+        "system-about-to-suspend",
+        G_CALLBACK (on_system_about_to_suspend),
+        self
+    );
+
 
     network_manager_check_wifi (self->priv->network_manager);
 }

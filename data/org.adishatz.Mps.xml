@@ -34,5 +34,14 @@
       <method name='PowersaveSystem'>
         <arg direction='in' name='enabled' type='b'/>
       </method>
+
+    <!--
+        SystemAboutToSuspend:
+
+        Signal emitted when device is about to suspend.
+      -->
+      <signal name='SystemAboutToSuspend'>
+        <arg type='b' name='enabled'/>
+      </signal>
    </interface>
 </node>
