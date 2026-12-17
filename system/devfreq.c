@@ -151,3 +151,4 @@ devfreq_set_powersave (Devfreq  *self,
     GFOREACH (self->priv->devfreq_devices, devfreq_device)
         freq_device_set_powersave (FREQ_DEVICE (devfreq_device), powersave);
 }
+

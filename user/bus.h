@@ -8,6 +8,8 @@
 #include <glib.h>
 #include <glib-object.h>
 
+#include "../common/define.h"
+
 #define TYPE_BUS (bus_get_type ())
 
 #define BUS(obj) \
@@ -46,8 +48,8 @@ Bus        *bus_get_default        (void);
 GObject*    bus_new                (void);
 void        bus_suspend_system     (Bus *self,
                                     gint duration);
-void        bus_powersave_system   (Bus      *self,
-                                    gboolean  enabled);
+void        bus_powersave_system   (Bus           *self,
+                                    PowerSaveMode  mode);
 void        bus_set_value          (Bus        *self,
                                     const char *key,
                                     GVariant   *value);

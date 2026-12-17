@@ -6,7 +6,6 @@
 
 #include "bus.h"
 #include "config.h"
-#include "../common/define.h"
 #include "../common/utils.h"
 
 #define ADISHATZ_DBUS_NAME "org.adishatz.Mps"
@@ -15,9 +14,9 @@
 /* signals */
 enum
 {
-    BUS_SETTING_CHANGED,
-    BUS_SUSPEND_SYSTEM,
-    BUS_POWERSAVE_SYSTEM,
+    SETTING_CHANGED,
+    SUSPEND_SYSTEM,
+    POWERSAVE_SYSTEM,
     LAST_SIGNAL
 };
 
@@ -27,8 +26,6 @@ struct _BusPrivate {
     GDBusConnection *adishatz_connection;
     GDBusNodeInfo *adishatz_introspection_data;
     guint adishatz_owner_id;
-
-    PowerProfile power_profile;
 };
 
 G_DEFINE_TYPE_WITH_CODE (Bus, bus, G_TYPE_OBJECT,
@@ -44,7 +41,7 @@ handle_method_call (GDBusConnection       *connection,
                     GDBusMethodInvocation *invocation,
                     gpointer               user_data)
 {
-    Bus *self = user_data;
+    Bus *self = BUS (user_data);
 
     if (g_strcmp0 (method_name, "Set") == 0) {
         const char *setting;
@@ -53,7 +50,7 @@ handle_method_call (GDBusConnection       *connection,
         g_variant_get (parameters, "(&sv)", &setting, &value);
         g_signal_emit(
             self,
-            signals[BUS_SETTING_CHANGED],
+            signals[SETTING_CHANGED],
             0,
             g_variant_new ("(&sv)", setting, g_steal_pointer (&value))
         );
@@ -68,7 +65,7 @@ handle_method_call (GDBusConnection       *connection,
 
         g_signal_emit(
             self,
-            signals[BUS_SUSPEND_SYSTEM],
+            signals[SUSPEND_SYSTEM],
             0,
             duration
         );
@@ -77,15 +74,15 @@ handle_method_call (GDBusConnection       *connection,
             invocation, NULL
         );
     } else if (g_strcmp0 (method_name, "PowersaveSystem") == 0) {
-        gboolean enabled;
+        gint mode;
 
-        g_variant_get (parameters, "(b)", &enabled);
+        g_variant_get (parameters, "(i)", &mode);
 
         g_signal_emit(
             self,
-            signals[BUS_POWERSAVE_SYSTEM],
+            signals[POWERSAVE_SYSTEM],
             0,
-            enabled
+            mode
         );
 
         g_dbus_method_invocation_return_value (
@@ -235,8 +232,8 @@ bus_class_init (BusClass *klass)
     object_class->dispose = bus_dispose;
     object_class->finalize = bus_finalize;
 
-    signals[BUS_SETTING_CHANGED] = g_signal_new (
-        "bus-setting-changed",
+    signals[SETTING_CHANGED] = g_signal_new (
+        "setting-changed",
         G_OBJECT_CLASS_TYPE (object_class),
         G_SIGNAL_RUN_LAST,
         0,
@@ -246,26 +243,26 @@ bus_class_init (BusClass *klass)
         G_TYPE_VARIANT
     );
 
-    signals[BUS_SUSPEND_SYSTEM] = g_signal_new (
-        "bus-suspend-system",
+    signals[SUSPEND_SYSTEM] = g_signal_new (
+        "suspend-system",
         G_OBJECT_CLASS_TYPE (object_class),
         G_SIGNAL_RUN_LAST,
         0,
         NULL, NULL, NULL,
         G_TYPE_NONE,
         1,
-        G_TYPE_BOOLEAN
+        G_TYPE_INT
     );
 
-    signals[BUS_POWERSAVE_SYSTEM] = g_signal_new (
-        "bus-powersave-system",
+    signals[POWERSAVE_SYSTEM] = g_signal_new (
+        "powersave-system",
         G_OBJECT_CLASS_TYPE (object_class),
         G_SIGNAL_RUN_LAST,
         0,
         NULL, NULL, NULL,
         G_TYPE_NONE,
         1,
-        G_TYPE_BOOLEAN
+        G_TYPE_INT
     );
 }
 
@@ -337,23 +334,24 @@ bus_free_default (void)
 }
 
 /**
- * bus_system_about_to_suspend:
+ * bus_prepare_for_sleep:
  * @self: a #Bus
- * @about_to_suspend: True if system about to suspend
+ * @mode: #SuspendMode
  *
- * Send a signal about system suspend
+ * System is entering/leaving suspend
  **/
 void
-bus_system_about_to_suspend (Bus      *self,
-                             gboolean  about_to_suspend)
+bus_prepare_for_sleep (Bus         *self,
+                       SuspendMode  mode)
 {
     g_dbus_connection_emit_signal (
         self->priv->adishatz_connection,
         NULL,
         ADISHATZ_DBUS_PATH,
         ADISHATZ_DBUS_NAME,
-        "SystemAboutToSuspend",
-        g_variant_new ("(b)", about_to_suspend),
+        "PrepareForSleep",
+        g_variant_new ("(i)", mode),
         NULL
     );
 }
+

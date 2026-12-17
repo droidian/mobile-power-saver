@@ -32,16 +32,16 @@
         Move system to power saving mode
       -->
       <method name='PowersaveSystem'>
-        <arg direction='in' name='enabled' type='b'/>
+        <arg direction='in' name='mode' type='i'/>
       </method>
 
     <!--
-        SystemAboutToSuspend:
+        PrepareForSleep:
 
-        Signal emitted when device is about to suspend.
+        Signal emitted when device is entering/leaving suspend
       -->
-      <signal name='SystemAboutToSuspend'>
-        <arg type='b' name='enabled'/>
+      <signal name='PrepareForSleep'>
+        <arg type='i' name='mode'/>
       </signal>
    </interface>
 </node>

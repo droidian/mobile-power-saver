@@ -21,6 +21,7 @@
 #include "network_manager.h"
 #include "network_manager_modem.h"
 #include "settings.h"
+#include "../common/define.h"
 #include "../common/services.h"
 #include "../common/utils.h"
 
@@ -99,9 +100,14 @@ get_sleep (Dozing *self)
 static void
 queue_next_freeze (Dozing *self)
 {
+    gboolean should_suspend = !network_manager_has_ap (
+        self->priv->network_manager
+    ) && settings_should_suspend_system (settings_get_default ());
+
+
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 
-    if (settings_should_suspend_system (settings_get_default ())) {
+    if (should_suspend) {
         self->priv->timeout_id = g_timeout_add_seconds (
             get_maintenance (self),
             (GSourceFunc) suspend_system,
@@ -224,6 +230,7 @@ suspend_system (Dozing *self)
         g_message ("Ignore suspend: alarm coming");
         freeze (self);
         return FALSE;
+    }
 
     if (data_used) {
         g_message ("Active modem: do not suspend");
@@ -231,7 +238,7 @@ suspend_system (Dozing *self)
         return FALSE;
     }
 
-    bus_suspend_system (bus_get_default (), get_sleep (self));
+    bus_suspend_system (bus_get_default (), sleep_timeout);
 
     return FALSE;
 }
@@ -274,12 +281,22 @@ freeze (Dozing *self)
         self
     );
 
+    bus_powersave_system (
+        bus_get_default (),
+        POWERSAVE_ALL
+    );
+
     return FALSE;
 }
 
 static gboolean
 unfreeze (Dozing *self)
 {
+    bus_powersave_system (
+        bus_get_default (),
+        POWERSAVE_WIFI | POWERSAVE_KERNEL | POWERSAVE_DEVICES | POWERSAVE_UFS
+    );
+
     powersave_modem (self, FALSE);
 
     unfreeze_services (self);
@@ -288,7 +305,7 @@ unfreeze (Dozing *self)
         self->priv->network_manager_modem
     );
 
-   unfreeze_apps (self);
+    unfreeze_apps (self);
 
     queue_next_freeze (self);
 
@@ -296,20 +313,25 @@ unfreeze (Dozing *self)
 }
 
 static void
-on_system_about_to_suspend (Bus      *bus,
-                            gboolean  about_to_suspend,
-                            gpointer  user_data)
+on_bus_prepare_for_sleep (Bus      *bus,
+                   gint      mode,
+                   gpointer  user_data)
 {
     Dozing *self = DOZING (user_data);
 
-    if (about_to_suspend) {
-        g_message("Suspending system");
-    } else {
-        g_message("Resuming system");
-        network_manager_modem_start_monitoring (
-            self->priv->network_manager_modem
-        );
-        queue_next_freeze (self);
+    switch (mode) {
+        case SYSTEM_SUSPEND_LEAVE:
+            g_message("Suspend finish");
+            queue_next_freeze (self);
+            break;
+        case SYSTEM_SUSPEND_STOP:
+            g_message("Suspend deinit");
+            dozing_stop (self);
+            break;
+        default:
+            freeze_services (self);
+            g_message("Suspend start");
+            break;
     }
 }
 
@@ -450,8 +472,8 @@ dozing_init (Dozing *self)
 
     g_signal_connect (
         bus_get_default (),
-        "system-about-to-suspend",
-        G_CALLBACK (on_system_about_to_suspend),
+        "prepare-for-sleep",
+        G_CALLBACK (on_bus_prepare_for_sleep),
         self
     );
 
@@ -519,6 +541,11 @@ dozing_start (Dozing  *self)
     );
 
     network_manager_modem_start_monitoring (self->priv->network_manager_modem);
+
+    bus_powersave_system (
+        bus_get_default (),
+        POWERSAVE_WIFI | POWERSAVE_KERNEL
+    );
 }
 
 /**
@@ -545,6 +572,13 @@ dozing_stop (Dozing  *self)
 
     unfreeze_apps (self);
 
+    bus_powersave_system (
+        bus_get_default (),
+        POWERSAVE_NONE
+    );
+
     g_list_free_full (self->priv->apps, g_free);
     self->priv->apps = NULL;
 }
+
+

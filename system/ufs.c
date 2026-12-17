@@ -106,3 +106,4 @@ ufs_set_powersave (Ufs   *self,
     write_to_file (gate_delay, clk_delay);
     write_to_file (auto_hibern8, hibern8_delay);
 }
+

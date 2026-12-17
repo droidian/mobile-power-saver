@@ -66,7 +66,7 @@ is_event_device (const struct dirent *dir) {
 }
 
 static gboolean
-key_pressed (gpointer user_data)
+on_key_pressed (gpointer user_data)
 {
     PowerButton *self = POWER_BUTTON (user_data);
 
@@ -183,8 +183,8 @@ handle_events (gpointer user_data)
 
                 if (input_data.code == KEY_POWER) {
                     if (input_data.value == 0) { // Release
-                        g_message ("%s: key pressed: %d", self->priv->pd->device[i], input_data.code);
-                        g_idle_add ((GSourceFunc) key_pressed, self);
+                        g_debug ("Power button pressed");
+                        g_idle_add ((GSourceFunc) on_key_pressed, self);
                     }
                 }
             }
@@ -204,8 +204,6 @@ power_button_dispose (GObject *power_button)
 static void
 power_button_finalize (GObject *power_button)
 {
-    PowerButton *self = POWER_BUTTON (power_button);
-
     G_OBJECT_CLASS (power_button_parent_class)->finalize (power_button);
 }
 
@@ -225,7 +223,7 @@ power_button_class_init (PowerButtonClass *klass)
         0,
         NULL, NULL, NULL,
         G_TYPE_NONE,
-        1
+        0
     );
 }
 

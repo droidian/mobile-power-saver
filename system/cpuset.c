@@ -46,7 +46,7 @@ cpuset_slice_set_powersave (Cpuset   *self,
         bytes_from_mask (self->priv->little_cpu_mask) :
         bytes_from_mask (self->priv->all_cpu_mask);
 
-    g_message (
+    g_debug (
         "Allowed CPUs for %s: %s", slice, g_variant_print (allowed_cpus, TRUE)
     );
 
@@ -160,3 +160,4 @@ cpuset_set_powersave (Cpuset   *self,
     cpuset_slice_set_powersave (self, "system.slice", powersave);
     cpuset_slice_set_powersave (self, "user.slice", powersave);
 }
+

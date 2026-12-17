@@ -9,7 +9,6 @@
 #include "bus.h"
 #include "dozing.h"
 #include "settings.h"
-#include "../common/define.h"
 
 #define DBUS_MPS_NAME                "org.adishatz.Mps"
 #define DBUS_MPS_PATH                "/org/adishatz/Mps"
@@ -19,7 +18,7 @@
 enum
 {
     SCREEN_STATE_CHANGED,
-    SYSTEM_ABOUT_TO_SUSPEND,
+    PREPARE_FOR_SLEEP,
     LAST_SIGNAL
 };
 
@@ -41,16 +40,16 @@ on_mps_proxy_signal (GDBusProxy  *proxy,
 {
     Bus *self = BUS (user_data);
 
-    if (g_strcmp0 (signal_name, "SystemAboutToSuspend") == 0) {
-        gboolean about_to_suspend;
+    if (g_strcmp0 (signal_name, "PrepareForSleep") == 0) {
+        gint mode;
 
-        g_variant_get (parameters, "(b)", &about_to_suspend);
+        g_variant_get (parameters, "(i)", &mode);
 
         g_signal_emit(
             self,
-            signals[SYSTEM_ABOUT_TO_SUSPEND],
+            signals[PREPARE_FOR_SLEEP],
             0,
-            about_to_suspend
+            mode
         );
     }
 }
@@ -91,15 +90,15 @@ bus_class_init (BusClass *klass)
         G_TYPE_BOOLEAN
     );
 
-    signals[SYSTEM_ABOUT_TO_SUSPEND] = g_signal_new (
-        "system-about-to-suspend",
+    signals[PREPARE_FOR_SLEEP] = g_signal_new (
+        "prepare-for-sleep",
         G_OBJECT_CLASS_TYPE (object_class),
         G_SIGNAL_RUN_LAST,
         0,
         NULL, NULL, NULL,
         G_TYPE_NONE,
         1,
-        G_TYPE_BOOLEAN
+        G_TYPE_INT
     );
 
 }
@@ -184,11 +183,11 @@ bus_suspend_system (Bus*self,
  * Enable power saving for system
  *
  * @self: a #Bus
- * @enabled: If TRUE, powersaving will be enabled
+ * @mode: #PowerSaveMode
  */
 void
-bus_powersave_system (Bus      *self,
-                      gboolean  enabled)
+bus_powersave_system (Bus           *self,
+                      PowerSaveMode  mode)
 {
     g_autoptr (GError) error = NULL;
     g_autoptr (GVariant) result = NULL;
@@ -196,7 +195,7 @@ bus_powersave_system (Bus      *self,
     result = g_dbus_proxy_call_sync (
         self->priv->mps_proxy,
         "PowersaveSystem",
-        g_variant_new ("(b)", enabled),
+        g_variant_new ("(i)", mode),
         G_DBUS_CALL_FLAGS_NONE,
         -1,
         NULL,
@@ -254,3 +253,4 @@ bus_get_default (void)
     }
     return default_bus;
 }
+

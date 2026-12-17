@@ -54,6 +54,7 @@ set_powersave (Bluetooth *self,
                gboolean   powersave)
 {
     g_autoptr (GDBusProxy) proxy = NULL;
+    g_autoptr (GVariant) value = NULL;
     g_autoptr (GError) error = NULL;
 
     proxy = g_dbus_proxy_new_for_bus_sync (
@@ -73,7 +74,7 @@ set_powersave (Bluetooth *self,
     }
 
     self->priv->powersaving = powersave;
-    g_dbus_proxy_call_sync (
+    value = g_dbus_proxy_call_sync (
         proxy,
         "Set",
         g_variant_new (
@@ -402,3 +403,4 @@ bluetooth_set_powersave (Bluetooth *self,
         set_powersave (self, FALSE);
     }
 }
+

@@ -15,7 +15,6 @@
 #include "kernel_settings.h"
 #include "logind.h"
 #include "manager.h"
-#include "power-button.h"
 #include "ufs.h"
 
 #ifdef WIFI_ENABLED
@@ -31,7 +30,7 @@ struct _ManagerPrivate {
     Cpuset  *cpuset;
     Devfreq *devfreq;
     KernelSettings *kernel_settings;
-    PowerButton *power_button;
+    Logind *logind;
     Services *services;
     Ufs *ufs;
 #ifdef WIFI_ENABLED
@@ -55,23 +54,53 @@ G_DEFINE_TYPE_WITH_CODE (
 )
 
 static void
-on_bus_powersave_system (Bus *bus,
-                         gboolean enabled,
-                         gpointer user_data)
+on_bus_powersave_system (Bus      *bus,
+                         gint      mode,
+                         gpointer  user_data)
 {
     Manager *self = MANAGER (user_data);
 
     if (self->priv->screen_off_power_saving) {
-        devfreq_set_powersave (self->priv->devfreq, enabled);
-        kernel_settings_set_powersave (self->priv->kernel_settings, enabled);
+        if ((mode & POWERSAVE_ALL) == POWERSAVE_ALL) {
+            g_message ("Enabling hard powersaving");
+        } else if (mode == POWERSAVE_NONE) {
+            g_message ("Disabling powersaving");
+        } else {
+            g_message ("Enabling soft powersaving");
+        }
+
+        devfreq_set_powersave (
+            self->priv->devfreq,
+            (mode & POWERSAVE_DEVICES) == POWERSAVE_DEVICES
+        );
+
+        kernel_settings_set_powersave (
+            self->priv->kernel_settings,
+            (mode & POWERSAVE_KERNEL) == POWERSAVE_KERNEL
+        );
 
 #ifdef WIFI_ENABLED
-        if (self->priv->radio_power_saving)
-            wifi_set_powersave (self->priv->wifi, enabled);
+        if (self->priv->radio_power_saving) {
+            wifi_set_powersave (
+                self->priv->wifi,
+                (mode & POWERSAVE_WIFI) == POWERSAVE_WIFI
+            );
+        }
 #endif
-        cpufreq_set_powersave (self->priv->cpufreq, enabled, !enabled);
-        cpuset_set_powersave (self->priv->cpuset, enabled);
-        ufs_set_powersave (self->priv->ufs, enabled);
+        cpufreq_set_powersave (
+            self->priv->cpufreq,
+            (mode & POWERSAVE_CPU) == POWERSAVE_CPU,
+            (mode & POWERSAVE_CPU) != POWERSAVE_CPU
+        );
+        cpuset_set_powersave (
+            self->priv->cpuset,
+            (mode & POWERSAVE_CPU) == POWERSAVE_CPU
+        );
+
+        ufs_set_powersave (
+            self->priv->ufs,
+            (mode & POWERSAVE_UFS) == POWERSAVE_UFS
+        );
     }
 }
 
@@ -141,7 +170,7 @@ manager_dispose (GObject *manager)
 
     on_bus_powersave_system (
         bus_get_default (),
-        FALSE,
+        POWERSAVE_NONE,
         manager
     );
 
@@ -165,6 +194,7 @@ manager_dispose (GObject *manager)
     g_clear_object (&self->priv->cpuset);
     g_clear_object (&self->priv->devfreq);
     g_clear_object (&self->priv->kernel_settings);
+    g_clear_object (&self->priv->logind);
     g_clear_object (&self->priv->ufs);
     g_clear_object (&self->priv->services);
 #ifdef WIFI_ENABLED
@@ -208,7 +238,7 @@ manager_init (Manager *self)
     self->priv->cpuset = CPUSET (cpuset_new ());
     self->priv->devfreq = DEVFREQ (devfreq_new ());
     self->priv->kernel_settings = KERNEL_SETTINGS (kernel_settings_new ());
-    self->priv->power_button = POWER_BUTTON (power_button_new ());
+    self->priv->logind = LOGIND (logind_new ());
     self->priv->ufs = UFS (ufs_new ());
 
     self->priv->services = SERVICES (services_new (G_BUS_TYPE_SYSTEM));
@@ -226,14 +256,14 @@ manager_init (Manager *self)
 
     g_signal_connect (
         bus_get_default (),
-        "bus-setting-changed",
+        "setting-changed",
         G_CALLBACK (on_bus_setting_changed),
         self
     );
 
     g_signal_connect (
         bus_get_default (),
-        "bus-powersave-system",
+        "powersave-system",
         G_CALLBACK (on_bus_powersave_system),
         self
     );

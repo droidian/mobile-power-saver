@@ -69,7 +69,6 @@ on_screen_state_changed (Bus      *bus,
         if (self->priv->bluetooth_power_saving) {
             bluetooth_set_powersave (self->priv->bluetooth, !screen_on);
         }
-        bus_powersave_system (bus_get_default (), !screen_on);
     }
 }
 
@@ -148,3 +147,4 @@ manager_new (void)
 
     return manager;
 }
+

@@ -113,14 +113,14 @@ on_state_changed (MMModem *modem,
     ModemMM *self = MODEM_MM (user_data);
     gint64 timestamp = g_get_real_time ();
 
-    if (new_state == MM_MODEM_STATE_CONNECTED) {
+    if (new_state == MM_MODEM_STATE_SEARCHING) {
+        if (timestamp - self->priv->connected_timestamp > CONNECT_TIMEOUT) {
+            g_warning ("Modem connection broken, disabling powersaving");
+            self->priv->connected_timestamp = timestamp;
+            modem_mm_reset_powersave (MODEM (self));
+        }
+    } else {
         self->priv->connected_timestamp = timestamp;
-    }
-
-    if (timestamp - self->priv->connected_timestamp > CONNECT_TIMEOUT) {
-        g_warning ("Modem connection broken, disabling powersaving");
-        self->priv->connected_timestamp = timestamp;
-        modem_mm_reset_powersave (MODEM (self));
     }
 }
 
@@ -285,4 +285,5 @@ modem_mm_new (void)
 
     return modem_mm;
 }
+
 

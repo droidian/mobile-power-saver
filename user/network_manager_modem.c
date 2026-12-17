@@ -31,6 +31,8 @@ struct _NetworkManagerModemPrivate {
 
     guint64  start_modem_rx;
     guint64  end_modem_rx;
+
+    gboolean monitoring;
 };
 
 G_DEFINE_TYPE_WITH_CODE (
@@ -227,6 +229,7 @@ network_manager_modem_init (NetworkManagerModem *self)
 
     self->priv = network_manager_modem_get_instance_private (self);
     self->priv->modem_devices = NULL;
+    self->priv->monitoring = FALSE;
 
     self->priv->network_manager_modem_proxy = g_dbus_proxy_new_for_bus_sync (
         G_BUS_TYPE_SYSTEM,
@@ -305,6 +308,9 @@ network_manager_modem_start_monitoring (NetworkManagerModem *self)
 
     self->priv->start_modem_rx = 0;
     self->priv->start_timestamp = g_get_monotonic_time();
+    self->priv->monitoring = TRUE;
+
+    g_debug ("Start monitoring network");
 
     GFOREACH (self->priv->modem_devices, network_device_proxy) {
         g_autofree char *interface = get_hw_interface (self, network_device_proxy);
@@ -331,6 +337,9 @@ network_manager_modem_stop_monitoring  (NetworkManagerModem *self)
 
     self->priv->end_modem_rx = 0;
     self->priv->end_timestamp = g_get_monotonic_time();
+    self->priv->monitoring = FALSE;
+
+    g_debug ("Stop monitoring network");
 
     GFOREACH (self->priv->modem_devices, network_device_proxy) {
         g_autofree char *interface = NULL;
@@ -361,15 +370,19 @@ network_manager_modem_stop_monitoring  (NetworkManagerModem *self)
 gboolean
 network_manager_modem_data_used (NetworkManagerModem *self)
 {
-    guint64 bandwidth_modem = (
-        (self->priv->end_modem_rx - self->priv->start_modem_rx) *
-        1000000 /
-        (self->priv->end_timestamp - self->priv->start_timestamp)
-    );
+    if (self->priv->monitoring) {
+        guint64 bandwidth_modem = (
+            (self->priv->end_modem_rx - self->priv->start_modem_rx) *
+            1000000 /
+            (self->priv->end_timestamp - self->priv->start_timestamp)
+        );
 
-    g_debug (
-        "Network bandwidth: modem: %" G_GUINT64_FORMAT, bandwidth_modem
-    );
+        g_debug (
+            "Network bandwidth: modem: %" G_GUINT64_FORMAT, bandwidth_modem
+        );
 
-    return bandwidth_modem > BANDWIDTH_THRESHOLD;
+        return bandwidth_modem > BANDWIDTH_THRESHOLD;
+    } else {
+        return FALSE;
+    }
 }

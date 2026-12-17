@@ -287,7 +287,8 @@ wifi_set_powersave (WiFi     *self,
         if (error != NULL) {
             g_warning ("Can't set wpa scan interval: %s", error->message);
         } else {
-            g_dbus_proxy_call_sync (
+            g_autoptr (GVariant) value = NULL;
+            value = g_dbus_proxy_call_sync (
                 iface_proxy,
                 "Set",
                 g_variant_new (
@@ -324,3 +325,5 @@ wifi_set_powersave (WiFi     *self,
 
     nlmsg_free(msg);
 }
+
+

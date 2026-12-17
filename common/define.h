@@ -12,14 +12,6 @@
 #define CGROUPS_SYSTEM_SERVICES_DIR "/sys/fs/cgroup/system.slice"
 #define SOC_DIR "/sys/devices/platform/soc@0"
 #define DBUS_PROPERTIES_INTERFACE "org.freedesktop.DBus.Properties"
-#define DRM_DIR "/sys/class/drm"
-
-typedef enum {
-    POWER_PROFILE_POWER_SAVER,
-    POWER_PROFILE_BALANCED,
-    POWER_PROFILE_PERFORMANCE,
-    POWER_PROFILE_LAST
-} PowerProfile;
 
 typedef enum {
     CPUSET_BACKGROUND,
@@ -38,4 +30,21 @@ typedef enum {
     MM_MODEM_MODE_ANY  = 0xFFFFFFFF
 } MMModemMode;
 
+typedef enum {
+    POWERSAVE_NONE     = 0,
+    POWERSAVE_CPU      = 1 << 0,
+    POWERSAVE_DEVICES  = 1 << 1,
+    POWERSAVE_WIFI     = 1 << 2,
+    POWERSAVE_KERNEL   = 1 << 3,
+    POWERSAVE_UFS      = 1 << 4,
+    POWERSAVE_ALL      = 0xFFFFFFFF
+} PowerSaveMode;
+
+typedef enum {
+    SYSTEM_SUSPEND_ENTER,
+    SYSTEM_SUSPEND_LEAVE,
+    SYSTEM_SUSPEND_STOP
+} SuspendMode;
+
 #endif
+

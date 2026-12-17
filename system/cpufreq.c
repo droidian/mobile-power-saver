@@ -127,3 +127,4 @@ cpufreq_set_powersave (Cpufreq  *cpufreq,
         if (little_cluster || !cpufreq_is_little (cpufreq_device))
             freq_device_set_powersave (FREQ_DEVICE (cpufreq_device), powersave);
 }
+

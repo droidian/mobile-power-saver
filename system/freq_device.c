@@ -187,11 +187,11 @@ freq_device_set_name (FreqDevice *self,
 
             self->priv->interval = g_steal_pointer (&interval);
         }
-        g_message("interval: %s -> %s", interval_file, self->priv->interval);
+        g_debug("interval: %s -> %s", interval_file, self->priv->interval);
     }
 
-    g_message("max: %s -> %s", max_file, self->priv->max_freq);
-    g_message("min: %s -> %s", min_file, self->priv->min_freq);
+    g_debug("max: %s -> %s", max_file, self->priv->max_freq);
+    g_debug("min: %s -> %s", min_file, self->priv->min_freq);
 
 }
 
