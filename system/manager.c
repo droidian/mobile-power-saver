@@ -15,6 +15,7 @@
 #include "kernel_settings.h"
 #include "logind.h"
 #include "manager.h"
+#include "power-button.h"
 #include "ufs.h"
 
 #ifdef WIFI_ENABLED
@@ -30,6 +31,7 @@ struct _ManagerPrivate {
     Cpuset  *cpuset;
     Devfreq *devfreq;
     KernelSettings *kernel_settings;
+    PowerButton *power_button;
     Services *services;
     Ufs *ufs;
 #ifdef WIFI_ENABLED
@@ -206,6 +208,7 @@ manager_init (Manager *self)
     self->priv->cpuset = CPUSET (cpuset_new ());
     self->priv->devfreq = DEVFREQ (devfreq_new ());
     self->priv->kernel_settings = KERNEL_SETTINGS (kernel_settings_new ());
+    self->priv->power_button = POWER_BUTTON (power_button_new ());
     self->priv->ufs = UFS (ufs_new ());
 
     self->priv->services = SERVICES (services_new (G_BUS_TYPE_SYSTEM));
