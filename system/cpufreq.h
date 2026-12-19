@@ -47,6 +47,8 @@ GObject*        cpufreq_new                 (void);
 void            cpufreq_set_powersave       (Cpufreq  *cpufreq,
                                              gboolean  powersave,
                                              gboolean little_cluster);
+void            cpufreq_set_boost           (Cpufreq  *cpufreq,
+                                             gboolean  enabled);
 G_END_DECLS
 
 #endif

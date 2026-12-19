@@ -50,6 +50,8 @@ void        bus_suspend_system     (Bus *self,
                                     gint duration);
 void        bus_powersave_system   (Bus           *self,
                                     PowerSaveMode  mode);
+void        bus_boost_system       (Bus      *self,
+                                    gboolean  enabled);
 void        bus_set_value          (Bus        *self,
                                     const char *key,
                                     GVariant   *value);

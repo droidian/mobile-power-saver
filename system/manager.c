@@ -105,6 +105,16 @@ on_bus_powersave_system (Bus      *bus,
 }
 
 static void
+on_bus_boost_system (Bus      *bus,
+                     gboolean  enabled,
+                     gpointer  user_data)
+{
+    Manager *self = MANAGER (user_data);
+
+    cpufreq_set_boost (self->priv->cpufreq, enabled);
+}
+
+static void
 on_bus_setting_changed (Bus      *bus,
                         GVariant *value,
                         gpointer  user_data)
@@ -171,6 +181,12 @@ manager_dispose (GObject *manager)
     on_bus_powersave_system (
         bus_get_default (),
         POWERSAVE_NONE,
+        manager
+    );
+
+    on_bus_boost_system (
+        bus_get_default (),
+        FALSE,
         manager
     );
 
@@ -265,6 +281,13 @@ manager_init (Manager *self)
         bus_get_default (),
         "powersave-system",
         G_CALLBACK (on_bus_powersave_system),
+        self
+    );
+
+    g_signal_connect (
+        bus_get_default (),
+        "boost-system",
+        G_CALLBACK (on_bus_boost_system),
         self
     );
 }

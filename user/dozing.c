@@ -323,14 +323,22 @@ on_bus_prepare_for_sleep (Bus      *bus,
         case SYSTEM_SUSPEND_LEAVE:
             g_message("Suspend finish");
             queue_next_freeze (self);
+            bus_boost_system (
+                bus_get_default (),
+                FALSE
+            );
             break;
         case SYSTEM_SUSPEND_STOP:
             g_message("Suspend deinit");
             dozing_stop (self);
             break;
         default:
-            freeze_services (self);
             g_message("Suspend start");
+            freeze_services (self);
+            bus_boost_system (
+                bus_get_default (),
+                TRUE
+            );
             break;
     }
 }

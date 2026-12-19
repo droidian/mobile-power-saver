@@ -207,6 +207,35 @@ bus_powersave_system (Bus           *self,
 }
 
 /**
+ * bus_boost_system:
+ *
+ * Enable boosting system
+ *
+ * @self: a #Bus
+ * @enabled: Enable system boost
+ */
+void
+bus_boost_system (Bus      *self,
+                  gboolean  enabled)
+{
+    g_autoptr (GError) error = NULL;
+    g_autoptr (GVariant) result = NULL;
+
+    result = g_dbus_proxy_call_sync (
+        self->priv->mps_proxy,
+        "BoostSystem",
+        g_variant_new ("(b)", enabled),
+        G_DBUS_CALL_FLAGS_NONE,
+        -1,
+        NULL,
+        &error
+    );
+
+    if (error != NULL)
+        g_warning ("Error enabling system boost: %s", error->message);
+}
+
+/**
  * bus_set_value:
  *
  * Set value on the bus.

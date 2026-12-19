@@ -128,3 +128,24 @@ cpufreq_set_powersave (Cpufreq  *cpufreq,
             freq_device_set_powersave (FREQ_DEVICE (cpufreq_device), powersave);
 }
 
+/**
+ * cpufreq_set_powersave:
+ *
+ * Set cpufreq devices to powersave
+ *
+ * @param #Cpufreq
+ * @param enabled: Enable CPU boosting
+ */
+void
+cpufreq_set_boost (Cpufreq  *cpufreq,
+                   gboolean  enabled)
+{
+    g_message (
+        enabled ? "Enable CPU boost" : "Disable CPU boost"
+    );
+
+    write_to_file (
+        CPUFREQ_POLICIES_DIR,
+        enabled ? "1" : "0"
+    );
+}

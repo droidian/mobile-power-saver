@@ -17,6 +17,7 @@ enum
     SETTING_CHANGED,
     SUSPEND_SYSTEM,
     POWERSAVE_SYSTEM,
+    BOOST_SYSTEM,
     LAST_SIGNAL
 };
 
@@ -83,6 +84,21 @@ handle_method_call (GDBusConnection       *connection,
             signals[POWERSAVE_SYSTEM],
             0,
             mode
+        );
+
+        g_dbus_method_invocation_return_value (
+            invocation, NULL
+        );
+    } else if (g_strcmp0 (method_name, "BoostSystem") == 0) {
+        gboolean enabled;
+
+        g_variant_get (parameters, "(b)", &enabled);
+
+        g_signal_emit(
+            self,
+            signals[BOOST_SYSTEM],
+            0,
+            enabled
         );
 
         g_dbus_method_invocation_return_value (
@@ -263,6 +279,17 @@ bus_class_init (BusClass *klass)
         G_TYPE_NONE,
         1,
         G_TYPE_INT
+    );
+
+    signals[BOOST_SYSTEM] = g_signal_new (
+        "boost-system",
+        G_OBJECT_CLASS_TYPE (object_class),
+        G_SIGNAL_RUN_LAST,
+        0,
+        NULL, NULL, NULL,
+        G_TYPE_NONE,
+        1,
+        G_TYPE_BOOLEAN
     );
 }
 

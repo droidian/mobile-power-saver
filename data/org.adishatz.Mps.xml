@@ -35,6 +35,15 @@
         <arg direction='in' name='mode' type='i'/>
       </method>
 
+      <!--
+        BoostSystem:
+
+        Boost system (CPU, ...)
+      -->
+      <method name='BoostSystem'>
+        <arg direction='in' name='enabled' type='b'/>
+      </method>
+
     <!--
         PrepareForSleep:
 
