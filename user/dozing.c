@@ -26,6 +26,7 @@
 #include "../common/utils.h"
 
 #define DOZING_PRE_SLEEP          10
+#define DOZING_MINIMAL_SLEEP      120
 #define DOZING_LIGHT_SLEEP        300
 #define DOZING_LIGHT_MAINTENANCE  20
 #define DOZING_MEDIUM_SLEEP       600
@@ -89,7 +90,9 @@ get_maintenance (Dozing *self)
 static guint
 get_sleep (Dozing *self)
 {
-    if (self->priv->type < DOZING_MEDIUM_1)
+    if (self->priv->type < DOZING_LIGHT_2)
+        return DOZING_MINIMAL_SLEEP;
+    else if (self->priv->type < DOZING_MEDIUM_1)
         return DOZING_LIGHT_SLEEP;
     else if (self->priv->type < DOZING_FULL)
         return DOZING_MEDIUM_SLEEP;
