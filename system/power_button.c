@@ -16,7 +16,7 @@
 
 #include <gio/gio.h>
 
-#include "power-button.h"
+#include "power_button.h"
 #include "../common/utils.h"
 
 #define DEV_INPUT_EVENT "/dev/input"
@@ -45,7 +45,6 @@ struct poll_data {
 };
 
 struct _PowerButtonPrivate {
-    GHashTable *events;
     struct poll_data *pd;
     guint watched_fds;
     GThread *thread;
@@ -204,6 +203,15 @@ power_button_dispose (GObject *power_button)
 static void
 power_button_finalize (GObject *power_button)
 {
+    PowerButton *self = POWER_BUTTON (power_button);
+
+    for (guint i = 0; i < self->priv->watched_fds; i++) {
+        g_free(self->priv->pd->device[i]);
+    }
+
+    g_free (self->priv->pd);
+    g_free (self->priv->thread);
+
     G_OBJECT_CLASS (power_button_parent_class)->finalize (power_button);
 }
 

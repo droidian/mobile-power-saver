@@ -9,8 +9,8 @@
 
 #include "bus.h"
 #include "logind.h"
-#include "power-button.h"
-#include "rtc-alarm.h"
+#include "power_button.h"
+#include "rtc_alarm.h"
 #include "../common/define.h"
 
 #define LOGIND_DBUS_NAME               "org.freedesktop.login1"

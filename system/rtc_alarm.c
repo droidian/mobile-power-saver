@@ -1,7 +1,7 @@
 /*
  * Copyright Cedric Bellegarde <cedric.bellegarde@adishatz.org>
  */
-#include "rtc-alarm.h"
+#include "rtc_alarm.h"
 
 #define RTC_DEVICE "/dev/rtc0"
 

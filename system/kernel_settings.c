@@ -40,6 +40,7 @@ kernel_settings_finalize (GObject *kernel_settings)
 
     g_list_free_full (self->priv->affinities, g_free);
     g_free (self->priv->little_cpu_mask);
+    g_free (self->priv->all_cpu_mask);
 
     G_OBJECT_CLASS (kernel_settings_parent_class)->finalize (kernel_settings);
 }
