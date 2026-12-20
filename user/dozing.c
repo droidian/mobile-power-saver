@@ -301,9 +301,10 @@ freeze (Dozing *self)
     if (apps_active) {
         g_message ("Active apps: Keep little cluster active");
     } else {
-        bus_set_value (self->priv->bus,
-                       "little-cluster-powersave",
-                       g_variant_new ("b", TRUE));
+        bus_powersave_system (
+            self->priv->bus,
+            POWERSAVE_ALL
+        );
     }
 
     if (data_used) {
@@ -369,9 +370,10 @@ on_bus_prepare_for_sleep (Bus      *bus,
         default:
             g_message("Suspend start");
             freeze_services (self);
+            /* We need some power to resume */
             bus_powersave_system (
                 self->priv->bus,
-                POWERSAVE_WIFI | POWERSAVE_KERNEL | POWERSAVE_DEVICES | POWERSAVE_UFS
+                POWERSAVE_WIFI
             );
             bus_boost_system (
                 self->priv->bus,
@@ -629,9 +631,11 @@ dozing_start (Dozing  *self)
 
     network_manager_modem_start_monitoring (self->priv->network_manager_modem);
 
+    /* All but little cluster */
     bus_powersave_system (
         self->priv->bus,
-        POWERSAVE_ALL
+        POWERSAVE_CPU_BIG | POWERSAVE_DEVICES | POWERSAVE_WIFI |
+        POWERSAVE_KERNEL | POWERSAVE_UFS
     );
 }
 

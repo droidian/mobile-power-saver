@@ -90,12 +90,12 @@ on_bus_powersave_system (Bus      *bus,
 #endif
         cpufreq_set_powersave (
             self->priv->cpufreq,
-            (mode & POWERSAVE_CPU) == POWERSAVE_CPU,
-            (mode & POWERSAVE_CPU) != POWERSAVE_CPU
+            (mode & POWERSAVE_CPU_BIG) == POWERSAVE_CPU_BIG,
+            (mode & POWERSAVE_CPU_LITTLE) == POWERSAVE_CPU_LITTLE
         );
         cpuset_set_powersave (
             self->priv->cpuset,
-            (mode & POWERSAVE_CPU) == POWERSAVE_CPU
+            (mode & POWERSAVE_CPU_BIG) == POWERSAVE_CPU_BIG
         );
 
         ufs_set_powersave (
@@ -130,7 +130,7 @@ on_bus_setting_changed (Bus      *bus,
         self->priv->screen_off_power_saving = g_variant_get_boolean (inner_value);
 
         if (!self->priv->screen_off_power_saving) {
-            cpufreq_set_powersave (self->priv->cpufreq, FALSE, TRUE);
+            cpufreq_set_powersave (self->priv->cpufreq, FALSE, FALSE);
             devfreq_set_powersave (self->priv->devfreq, FALSE);
         }
     } else if (g_strcmp0 (setting, "suspend-system-services") == 0) {
@@ -149,10 +149,6 @@ on_bus_setting_changed (Bus      *bus,
         }
 
         g_list_free_full (list, g_free);
-    } else if (g_strcmp0 (setting, "little-cluster-powersave") == 0) {
-        gboolean enabled = g_variant_get_boolean (inner_value);
-
-        cpufreq_set_powersave (self->priv->cpufreq, enabled, TRUE);
     } else if (g_strcmp0 (setting, "radio-power-saving") == 0) {
         self->priv->radio_power_saving = g_variant_get_boolean (inner_value);
     } else if (g_strcmp0 (setting, "force-remoteproc-off") == 0) {
@@ -311,5 +307,6 @@ manager_new (void)
 
     return manager;
 }
+
 
 

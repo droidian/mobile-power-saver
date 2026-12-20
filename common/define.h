@@ -31,13 +31,14 @@ typedef enum {
 } MMModemMode;
 
 typedef enum {
-    POWERSAVE_NONE     = 0,
-    POWERSAVE_CPU      = 1 << 0,
-    POWERSAVE_DEVICES  = 1 << 1,
-    POWERSAVE_WIFI     = 1 << 2,
-    POWERSAVE_KERNEL   = 1 << 3,
-    POWERSAVE_UFS      = 1 << 4,
-    POWERSAVE_ALL      = 0xFFFFFFFF
+    POWERSAVE_NONE       = 0,
+    POWERSAVE_CPU_BIG    = 1 << 0,
+    POWERSAVE_CPU_LITTLE = 1 << 1,
+    POWERSAVE_DEVICES    = 1 << 2,
+    POWERSAVE_WIFI       = 1 << 3,
+    POWERSAVE_KERNEL     = 1 << 4,
+    POWERSAVE_UFS        = 1 << 5,
+    POWERSAVE_ALL        = 0xFFFFFFFF
 } PowerSaveMode;
 
 typedef enum {
@@ -47,5 +48,3 @@ typedef enum {
 } SuspendMode;
 
 #endif
-
-

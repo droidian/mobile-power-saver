@@ -114,18 +114,25 @@ cpufreq_new (void)
  * Set cpufreq devices to powersave
  *
  * @param #Cpufreq
- * @param powersave: True to enable powersave
- * @param little_cluster: if TRUE, apply to little cluster too
+ * @param powersave: Powersave big cluster
+ * @param little_cluster: Powersave little cluster
  */
 void
 cpufreq_set_powersave (Cpufreq  *cpufreq,
-                       gboolean  powersave,
-                       gboolean    little_cluster) {
+                       gboolean  big_cluster,
+                       gboolean  little_cluster) {
     CpufreqDevice *cpufreq_device;
 
     GFOREACH (cpufreq->priv->cpufreq_devices, cpufreq_device)
-        if (little_cluster || !cpufreq_is_little (cpufreq_device))
-            freq_device_set_powersave (FREQ_DEVICE (cpufreq_device), powersave);
+        if (cpufreq_is_little (cpufreq_device)) {
+            freq_device_set_powersave (
+                FREQ_DEVICE (cpufreq_device), little_cluster
+            );
+        } else {
+            freq_device_set_powersave (
+                FREQ_DEVICE (cpufreq_device), big_cluster
+            );
+        }
 }
 
 /**
