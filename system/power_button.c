@@ -257,12 +257,7 @@ power_button_finalize (GObject *power_button)
 
     g_mutex_clear (&self->priv->mutex);
 
-    for (guint i = 0; i < self->priv->watched_fds; i++) {
-        g_free(self->priv->pd->device[i]);
-    }
-
     g_free (self->priv->pd);
-    g_free (self->priv->thread);
 
     G_OBJECT_CLASS (power_button_parent_class)->finalize (power_button);
 }
