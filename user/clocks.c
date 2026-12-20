@@ -38,17 +38,11 @@ G_DEFINE_TYPE_WITH_CODE (
 static gboolean
 g_settings_schema_exist (const char * id)
 {
-    gboolean exist = FALSE;
-    GSettingsSchema *res = g_settings_schema_source_lookup (
+    g_autoptr (GSettingsSchema) res = g_settings_schema_source_lookup (
         g_settings_schema_source_get_default(), id, FALSE
     );
 
-    if (res != NULL) {
-        g_free (res);
-        exist = TRUE;
-    }
-
-    return exist;
+    return res != NULL;
 }
 
 static void
