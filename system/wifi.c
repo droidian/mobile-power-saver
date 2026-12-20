@@ -132,7 +132,7 @@ get_dbus_path (GDBusProxy *proxy) {
     g_autoptr(GVariant) value = NULL;
     g_autoptr(GVariant) inner_value = NULL;
     g_autoptr (GVariantIter) iter = NULL;
-    const gchar *path;
+    const char *path;
 
     value = g_dbus_proxy_call_sync(
         proxy,
