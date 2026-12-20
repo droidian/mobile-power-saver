@@ -55,6 +55,7 @@ freq_device_finalize (GObject *freq_device)
 
     g_free (self->priv->min_freq);
     g_free (self->priv->max_freq);
+    g_free (self->priv->interval);
     g_free (self->priv->device_name);
     g_free (self->priv->sysfs_dir);
 
