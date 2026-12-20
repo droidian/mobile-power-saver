@@ -172,7 +172,7 @@ on_modem_removed (MMManager *modem_manager,
             g_signal_handlers_disconnect_by_func (
                 modem,
                 G_CALLBACK (on_state_changed),
-                NULL
+                self
             );
             g_clear_object (&modem);
             break;
@@ -285,5 +285,6 @@ modem_mm_new (void)
 
     return modem_mm;
 }
+
 
 
