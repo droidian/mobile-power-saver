@@ -60,11 +60,6 @@ G_DEFINE_TYPE_WITH_CODE (
 )
 
 static gboolean
-is_event_device (const struct dirent *dir) {
-    return strncmp(EVENT_DEV_NAME, dir->d_name, 5) == 0;
-}
-
-static gboolean
 on_key_pressed (gpointer user_data)
 {
     PowerButton *self = POWER_BUTTON (user_data);
@@ -76,6 +71,58 @@ on_key_pressed (gpointer user_data)
     );
 
     return FALSE;
+}
+
+static gboolean
+is_event_device (const struct dirent *dir) {
+    return strncmp(EVENT_DEV_NAME, dir->d_name, 5) == 0;
+}
+
+static void
+events_remove_device_by_id (PowerButton *self,
+                            guint        id,
+                            gboolean     update)
+{
+    struct poll_data *new_pd;
+    int old_counter;
+
+    g_debug ("Removing fd for device %d", id);
+    close (self->priv->pd->fds[id].fd);
+    g_free (self->priv->pd->device[id]);
+
+    if (update) {
+        /* Refresh the poll_data without the device we removed */
+        new_pd = g_new0 (struct poll_data, 1);
+        old_counter = 0;
+        for (int i=0; i < self->priv->watched_fds; i++) {
+            if (i == id) {
+                old_counter++;
+                continue;
+            }
+
+            new_pd->fds[i] = self->priv->pd->fds[old_counter];
+            new_pd->device[i] = self->priv->pd->device[old_counter];
+            old_counter++;
+        }
+        g_free (self->priv->pd);
+        self->priv->pd = new_pd;
+    }
+    self->priv->watched_fds--;
+}
+
+static void
+events_cleanup (PowerButton *self)
+{
+    guint64 refresh = 1;
+
+    g_mutex_lock (&self->priv->mutex);
+    for (int i=1; i < self->priv->watched_fds; i++) {
+        events_remove_device_by_id (self, i, FALSE);
+    }
+    self->priv->closing = TRUE;
+    g_mutex_unlock (&self->priv->mutex);
+
+    write(self->priv->pd->fds[0].fd, &refresh, sizeof(refresh));
 }
 
 static void
@@ -149,7 +196,6 @@ scan_devices(PowerButton *self)
         free(namelist[i]);
         close(fd);
     }
-
     return devices;
 }
 
@@ -189,7 +235,6 @@ handle_events (gpointer user_data)
             }
         }
     }
-
     return NULL;
 }
 
@@ -204,6 +249,13 @@ static void
 power_button_finalize (GObject *power_button)
 {
     PowerButton *self = POWER_BUTTON (power_button);
+
+    events_cleanup (self);
+
+    g_thread_join (self->priv->thread);
+    g_thread_unref (self->priv->thread);
+
+    g_mutex_clear (&self->priv->mutex);
 
     for (guint i = 0; i < self->priv->watched_fds; i++) {
         g_free(self->priv->pd->device[i]);
