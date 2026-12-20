@@ -97,6 +97,46 @@ nla_put_failure:
 }
 
 static void
+wifi_set_wowlan (WiFi     *self,
+                 gboolean  enable)
+{
+    struct nl_msg *msg;
+    struct nlattr *triggers;
+    int ret;
+
+    msg = nl80211_alloc_msg (self, NL80211_CMD_SET_WOWLAN);
+    g_return_if_fail (msg != NULL);
+
+    if (enable) {
+        triggers = nla_nest_start (msg, NL80211_ATTR_WOWLAN_TRIGGERS);
+        if (triggers == NULL)
+            goto nla_put_failure;
+
+        /* Let the firmware keep running during suspend instead of
+         * mac80211 tearing down the interface and reloading firmware on resume.
+         * Wake triggers: AP disconnect and magic packet only (no pattern/any,
+         * otherwise broadcast traffic would wake the phone constantly).
+         */
+        NLA_PUT_FLAG (msg, NL80211_WOWLAN_TRIG_DISCONNECT);
+        NLA_PUT_FLAG (msg, NL80211_WOWLAN_TRIG_MAGIC_PKT);
+
+        nla_nest_end (msg, triggers);
+    }
+
+    ret = nl_send_sync (self->priv->socket, msg);
+    if (ret < 0)
+        g_warning ("Can't %s WoWLAN: %s",
+                   enable ? "enable" : "disable",
+                   nl_geterror (ret)
+        );
+    return;
+
+nla_put_failure:
+    nlmsg_free (msg);
+    g_warning ("Can't build WoWLAN message");
+}
+
+static void
 init_wifi_interfaces(WiFi *self)
 {
     struct nl_msg *msg;
@@ -324,6 +364,8 @@ wifi_set_powersave (WiFi     *self,
     nl_send_auto(self->priv->socket, msg);
 
     nlmsg_free(msg);
+
+    wifi_set_wowlan (self, powersave);
 }
 
 

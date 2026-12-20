@@ -203,9 +203,9 @@ manager_dispose (GObject *manager)
         self->priv->cpuset,
         FALSE
     );
-
+#ifdef WIFI_ENABLED
     wifi_set_powersave (self->priv->wifi, FALSE);
-
+#endif
     g_clear_object (&self->priv->cpufreq);
     g_clear_object (&self->priv->cpuset);
     g_clear_object (&self->priv->devfreq);
@@ -309,3 +309,4 @@ manager_new (void)
 
     return manager;
 }
+
