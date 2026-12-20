@@ -17,7 +17,7 @@ get_timestamp (RtcAlarm *self)
 {
     struct rtc_time rtc_tm;
     int fd, retval;
-    GDateTime *datetime;
+    g_autoptr (GDateTime) datetime = NULL;
     guint64 timestamp = 0;
 
     fd = open (RTC_DEVICE, O_RDONLY);
@@ -43,8 +43,6 @@ get_timestamp (RtcAlarm *self)
     );
 
     timestamp = g_date_time_to_unix (datetime);
-
-    g_date_time_unref (datetime);
 
 close:
     close (fd);
