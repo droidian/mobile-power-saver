@@ -296,7 +296,7 @@ network_manager_finalize (GObject *network_manager)
 {
     NetworkManager *self = NETWORK_MANAGER (network_manager);
 
-    g_list_free (self->priv->devices);
+    g_list_free_full (self->priv->devices, g_object_unref);
 
     G_OBJECT_CLASS (network_manager_parent_class)->finalize (network_manager);
 }
