@@ -265,21 +265,3 @@ bus_set_value (Bus        *self,
     if (error != NULL)
         g_warning ("Error setting value: %s", error->message);
 }
-
-static Bus *default_bus = NULL;
-/**
- * bus_get_default:
- *
- * Gets the default #Bus.
- *
- * Return value: (transfer full): the default #Bus.
- */
-Bus *
-bus_get_default (void)
-{
-    if (!default_bus) {
-        default_bus = BUS (bus_new ());
-    }
-    return default_bus;
-}
-

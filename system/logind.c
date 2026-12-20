@@ -20,6 +20,7 @@
 
 struct _LogindPrivate {
     GDBusProxy *manager_proxy;
+    Bus *bus;
     PowerButton *power_button;
     RtcAlarm *rtc_alarm;
 
@@ -35,11 +36,21 @@ G_DEFINE_TYPE_WITH_CODE (
     G_ADD_PRIVATE (Logind)
 )
 
+enum {
+    PROP_0,
+    PROP_BUS,
+    N_PROPERTIES
+};
+
+static GParamSpec *properties[N_PROPERTIES];
+
 static void
 on_power_button_pressed (PowerButton *power_button,
                          gpointer     user_data)
 {
-    bus_prepare_for_sleep (bus_get_default (), SYSTEM_SUSPEND_STOP);
+    Logind *self = LOGIND (user_data);
+
+    bus_prepare_for_sleep (self->priv->bus, SYSTEM_SUSPEND_STOP);
 }
 
 static void
@@ -58,7 +69,7 @@ on_logind_proxy_signal (GDBusProxy  *proxy,
     g_variant_get (parameters, "(b)", &suspending);
 
     bus_prepare_for_sleep (
-        bus_get_default (),
+        self->priv->bus,
         suspending ? SYSTEM_SUSPEND_ENTER : SYSTEM_SUSPEND_LEAVE
     );
 
@@ -115,6 +126,52 @@ check_can_suspend (Logind *self)
     self->priv->can_suspend = g_strcmp0 (can_suspend, "yes") == 0;
 }
 
+
+static void
+logind_set_property (GObject      *object,
+                     guint         property_id,
+                     const GValue *value,
+                     GParamSpec   *pspec)
+{
+    Logind *self = LOGIND (object);
+
+    switch (property_id) {
+        case PROP_BUS:
+            g_return_if_fail (self->priv->bus == NULL);
+            g_set_object (&self->priv->bus, g_value_get_object (value));
+            g_signal_connect (
+                self->priv->bus,
+                "suspend-system",
+                G_CALLBACK (on_bus_suspend_system),
+                self
+            );
+            break;
+
+        default:
+            G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
+            break;
+    }
+}
+
+static void
+logind_get_property (GObject    *object,
+                     guint       property_id,
+                     GValue     *value,
+                     GParamSpec *pspec)
+{
+    Logind *self = LOGIND (object);
+
+    switch (property_id) {
+        case PROP_BUS:
+            g_value_set_object (value, self->priv->bus);
+            break;
+
+        default:
+            G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
+            break;
+    }
+}
+
 static void
 logind_dispose (GObject *logind)
 {
@@ -141,6 +198,22 @@ logind_class_init (LogindClass *klass)
     object_class = G_OBJECT_CLASS (klass);
     object_class->dispose = logind_dispose;
     object_class->finalize = logind_finalize;
+    object_class->set_property = logind_set_property;
+    object_class->get_property = logind_get_property;
+
+    properties[PROP_BUS] = g_param_spec_object (
+        "bus",
+        "Bus",
+        "User bus object",
+        TYPE_BUS,
+        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS
+    );
+
+    g_object_class_install_properties (
+        object_class,
+        N_PROPERTIES,
+        properties
+    );
 }
 
 static void
@@ -153,6 +226,7 @@ logind_init (Logind *self)
     self->priv->rtc_alarm = RTC_ALARM (rtc_alarm_new ());
     self->priv->power_button = POWER_BUTTON (power_button_new ());
 
+    self->priv->bus = NULL;
     self->priv->can_suspend = FALSE;
     self->priv->inhibit_fd = -1;
 
@@ -179,13 +253,6 @@ logind_init (Logind *self)
     check_can_suspend (self);
 
     g_signal_connect (
-        bus_get_default (),
-        "suspend-system",
-        G_CALLBACK (on_bus_suspend_system),
-        self
-    );
-
-    g_signal_connect (
         self->priv->power_button,
         "power-button-pressed",
         G_CALLBACK (on_power_button_pressed),
@@ -198,15 +265,17 @@ logind_init (Logind *self)
  *
  * Creates a new #Logind
  *
+ * @param: System #Bus
+ *
  * Returns: (transfer full): a new #Logind
  *
  **/
 GObject *
-logind_new (void)
+logind_new (Bus *bus)
 {
     GObject *logind;
 
-    logind = g_object_new (TYPE_LOGIND, NULL);
+    logind = g_object_new (TYPE_LOGIND, "bus", bus, NULL);
 
     return logind;
 }
@@ -270,3 +339,4 @@ logind_sleep_uninhibit (Logind *self)
         self->priv->inhibit_fd = -1;
     }
 }
+

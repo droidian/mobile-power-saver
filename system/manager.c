@@ -26,6 +26,7 @@
 #include "../common/utils.h"
 
 struct _ManagerPrivate {
+    Bus *bus;
     Cpufreq *cpufreq;
     Cpuset  *cpuset;
     Devfreq *devfreq;
@@ -179,13 +180,13 @@ manager_dispose (GObject *manager)
     Manager *self = MANAGER (manager);
 
     on_bus_powersave_system (
-        bus_get_default (),
+        self->priv->bus,
         POWERSAVE_NONE,
         manager
     );
 
     on_bus_boost_system (
-        bus_get_default (),
+        self->priv->bus,
         FALSE,
         manager
     );
@@ -250,11 +251,12 @@ manager_init (Manager *self)
 {
     self->priv = manager_get_instance_private (self);
 
+    self->priv->bus = BUS (bus_new ());
     self->priv->cpufreq = CPUFREQ (cpufreq_new ());
     self->priv->cpuset = CPUSET (cpuset_new ());
     self->priv->devfreq = DEVFREQ (devfreq_new ());
     self->priv->kernel_settings = KERNEL_SETTINGS (kernel_settings_new ());
-    self->priv->logind = LOGIND (logind_new ());
+    self->priv->logind = LOGIND (logind_new (self->priv->bus));
     self->priv->ufs = UFS (ufs_new ());
 
     self->priv->services = SERVICES (services_new (G_BUS_TYPE_SYSTEM));
@@ -271,21 +273,21 @@ manager_init (Manager *self)
     self->priv->suspend_bluetooth_services = NULL;
 
     g_signal_connect (
-        bus_get_default (),
+        self->priv->bus,
         "setting-changed",
         G_CALLBACK (on_bus_setting_changed),
         self
     );
 
     g_signal_connect (
-        bus_get_default (),
+        self->priv->bus,
         "powersave-system",
         G_CALLBACK (on_bus_powersave_system),
         self
     );
 
     g_signal_connect (
-        bus_get_default (),
+        self->priv->bus,
         "boost-system",
         G_CALLBACK (on_bus_boost_system),
         self
@@ -309,4 +311,5 @@ manager_new (void)
 
     return manager;
 }
+
 

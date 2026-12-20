@@ -16,7 +16,9 @@
 #include "screen_state.h"
 
 struct _ManagerPrivate {
+    Bus *bus;
     Bluetooth *bluetooth;
+    Dozing *dozing;
     ScreenState *screen_state;
 
     gboolean screen_off_power_saving;
@@ -37,9 +39,8 @@ on_setting_changed (Settings   *settings,
                     gpointer    user_data)
 {
     Manager *self = MANAGER (user_data);
-    Bus *bus = bus_get_default ();
 
-    bus_set_value (bus, key, value);
+    bus_set_value (self->priv->bus, key, value);
 
     if (g_strcmp0 (key, "screen-off-power-saving") == 0) {
         self->priv->screen_off_power_saving = g_variant_get_boolean (value);
@@ -61,9 +62,9 @@ on_screen_state_changed (Bus      *bus,
         g_message("Screen state: %d", screen_on);
 
         if (screen_on) {
-            dozing_stop (dozing_get_default ());
+            dozing_stop (self->priv->dozing);
         } else {
-            dozing_start (dozing_get_default ());
+            dozing_start (self->priv->dozing);
         }
 
         if (self->priv->bluetooth_power_saving) {
@@ -77,8 +78,10 @@ manager_dispose (GObject *manager)
 {
     Manager *self = MANAGER (manager);
 
-    dozing_stop (dozing_get_default ());
+    dozing_stop (self->priv->dozing);
 
+    g_clear_object (&self->priv->bus);
+    g_clear_object (&self->priv->dozing);
     g_clear_object (&self->priv->bluetooth);
     g_clear_object (&self->priv->screen_state);
 
@@ -106,14 +109,13 @@ manager_init (Manager *self)
 {
     self->priv = manager_get_instance_private (self);
 
+    self->priv->bus = BUS (bus_new ());
     self->priv->bluetooth = BLUETOOTH (bluetooth_new ());
+    self->priv->dozing = DOZING (dozing_new(self->priv->bus));
     self->priv->screen_state = SCREEN_STATE (screen_state_new ());
 
     self->priv->screen_off_power_saving = TRUE;
     self->priv->bluetooth_power_saving = TRUE;
-
-    /* We need to init dozing soon to check AP state */
-    dozing_get_default ();
 
     g_signal_connect (
         self->priv->screen_state,

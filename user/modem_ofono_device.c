@@ -261,9 +261,7 @@ on_proxy_signal (GDBusProxy *proxy,
 {
     ModemOfonoDevice *self = MODEM_OFONO_DEVICE (user_data);
 
-    if (g_strcmp0 (signal_name, "CallAdded") == 0) {
-        dozing_stop (dozing_get_default());
-    } else if (g_strcmp0 (signal_name, "PropertyChanged") == 0) {
+    if (g_strcmp0 (signal_name, "PropertyChanged") == 0) {
         const char *name;
         g_autoptr (GVariant) value = NULL;
 
@@ -537,3 +535,4 @@ modem_ofono_device_apply_powersave (ModemOfonoDevice *self,
 
     apply_powersave (self, powersave);
 }
+

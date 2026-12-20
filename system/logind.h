@@ -43,7 +43,7 @@ struct _LogindClass {
 
 GType           logind_get_type            (void) G_GNUC_CONST;
 
-GObject*        logind_new                 (void);
+GObject*        logind_new                 (Bus *bus);
 void            logind_sleep_inhibit       (Logind *self);
 void            logind_sleep_uninhibit     (Logind *self);
 G_END_DECLS

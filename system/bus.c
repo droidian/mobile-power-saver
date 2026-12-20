@@ -328,38 +328,6 @@ bus_new (void)
     return bus;
 }
 
-static Bus *default_bus = NULL;
-/**
- * bus_get_default:
- *
- * Gets the default #Bus.
- *
- * Return value: (transfer full): the default #Bus.
- */
-Bus *
-bus_get_default (void)
-{
-    if (default_bus == NULL) {
-        default_bus = BUS (bus_new ());
-    }
-    return g_object_ref (default_bus);
-}
-
-/**
- * bus_free_default:
- *
- * Free the default #Bus.
- *
- */
-void
-bus_free_default (void)
-{
-    if (default_bus != NULL) {
-        g_clear_object (&default_bus);
-        default_bus = NULL;
-    }
-}
-
 /**
  * bus_prepare_for_sleep:
  * @self: a #Bus

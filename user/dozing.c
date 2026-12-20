@@ -48,6 +48,7 @@ enum DozingType {
 
 struct _DozingPrivate {
     GList *apps;
+    Bus *bus;
     Clocks *clocks;
     Mpris *mpris;
     Modem  *modem;
@@ -71,6 +72,14 @@ G_DEFINE_TYPE_WITH_CODE (
     G_TYPE_OBJECT,
     G_ADD_PRIVATE (Dozing)
 )
+
+enum {
+    PROP_0,
+    PROP_BUS,
+    N_PROPERTIES
+};
+
+static GParamSpec *properties[N_PROPERTIES];
 
 static gboolean suspend_system (Dozing *self);
 static gboolean freeze (Dozing *self);
@@ -152,7 +161,7 @@ powersave_modem (Dozing   *self,
 static void
 freeze_services (Dozing *self)
 {
-    Bus *bus = bus_get_default ();
+    Bus *bus = self->priv->bus;
 
     g_message("Freezing services");
 
@@ -193,7 +202,7 @@ unfreeze_apps (Dozing *self)
 static void
 unfreeze_services (Dozing *self)
 {
-    Bus *bus = bus_get_default ();
+    Bus *bus = self->priv->bus;
 
     g_message("Unfreezing services");
 
@@ -241,7 +250,7 @@ suspend_system (Dozing *self)
         return FALSE;
     }
 
-    bus_suspend_system (bus_get_default (), sleep_timeout);
+    bus_suspend_system (self->priv->bus, sleep_timeout);
 
     return FALSE;
 }
@@ -264,7 +273,7 @@ freeze (Dozing *self)
     if (apps_active) {
         g_message ("Active apps: Keep little cluster active");
     } else {
-        bus_set_value (bus_get_default (),
+        bus_set_value (self->priv->bus,
                        "little-cluster-powersave",
                        g_variant_new ("b", TRUE));
     }
@@ -285,7 +294,7 @@ freeze (Dozing *self)
     );
 
     bus_powersave_system (
-        bus_get_default (),
+        self->priv->bus,
         POWERSAVE_ALL
     );
 
@@ -296,7 +305,7 @@ static gboolean
 unfreeze (Dozing *self)
 {
     bus_powersave_system (
-        bus_get_default (),
+        self->priv->bus,
         POWERSAVE_WIFI | POWERSAVE_KERNEL | POWERSAVE_DEVICES | POWERSAVE_UFS
     );
 
@@ -327,7 +336,7 @@ on_bus_prepare_for_sleep (Bus      *bus,
             g_message("Suspend finish");
             queue_next_freeze (self);
             bus_boost_system (
-                bus_get_default (),
+                self->priv->bus,
                 FALSE
             );
             break;
@@ -339,7 +348,7 @@ on_bus_prepare_for_sleep (Bus      *bus,
             g_message("Suspend start");
             freeze_services (self);
             bus_boost_system (
-                bus_get_default (),
+                self->priv->bus,
                 TRUE
             );
             break;
@@ -401,6 +410,51 @@ on_connection_type_wifi (NetworkManager *network_manager,
 }
 
 static void
+dozing_set_property (GObject      *object,
+                     guint         property_id,
+                     const GValue *value,
+                     GParamSpec   *pspec)
+{
+    Dozing *self = (Dozing *) object;
+
+    switch (property_id) {
+        case PROP_BUS:
+            g_return_if_fail (self->priv->bus == NULL);
+            g_set_object (&self->priv->bus, g_value_get_object (value));
+            g_signal_connect (
+                self->priv->bus,
+                "prepare-for-sleep",
+                G_CALLBACK (on_bus_prepare_for_sleep),
+                self
+            );
+            break;
+
+        default:
+            G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
+            break;
+    }
+}
+
+static void
+dozing_get_property (GObject    *object,
+                     guint       property_id,
+                     GValue     *value,
+                     GParamSpec *pspec)
+{
+    Dozing *self = (Dozing *) object;
+
+    switch (property_id) {
+        case PROP_BUS:
+            g_value_set_object (value, self->priv->bus);
+            break;
+
+        default:
+            G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
+            break;
+    }
+}
+
+static void
 dozing_dispose (GObject *dozing)
 {
     Dozing *self = DOZING (dozing);
@@ -435,6 +489,22 @@ dozing_class_init (DozingClass *klass)
     object_class = G_OBJECT_CLASS (klass);
     object_class->dispose = dozing_dispose;
     object_class->finalize = dozing_finalize;
+    object_class->set_property = dozing_set_property;
+    object_class->get_property = dozing_get_property;
+
+    properties[PROP_BUS] = g_param_spec_object (
+        "bus",
+        "Bus",
+        "User bus object",
+        TYPE_BUS,
+        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS
+    );
+
+    g_object_class_install_properties (
+        object_class,
+        N_PROPERTIES,
+        properties
+    );
 }
 
 static void
@@ -457,6 +527,7 @@ dozing_init (Dozing *self)
     self->priv->suspend_services = settings_get_suspend_services (settings_get_default ());
 
     self->priv->apps = NULL;
+    self->priv->bus = NULL;
     self->priv->type = DOZING_LIGHT_1;
 
     self->priv->radio_power_saving = settings_get_radio_powersaving (
@@ -481,14 +552,6 @@ dozing_init (Dozing *self)
         self
     );
 
-    g_signal_connect (
-        bus_get_default (),
-        "prepare-for-sleep",
-        G_CALLBACK (on_bus_prepare_for_sleep),
-        self
-    );
-
-
     network_manager_check_wifi (self->priv->network_manager);
 }
 
@@ -497,35 +560,20 @@ dozing_init (Dozing *self)
  *
  * Creates a new #Dozing
  *
+ * @param bus: User #Bus
+ *
  * Returns: (transfer full): a new #Dozing
  *
  **/
 GObject *
-dozing_new (void)
+dozing_new (Bus *bus)
 {
     GObject *dozing;
 
-    dozing = g_object_new (TYPE_DOZING, NULL);
+    dozing = g_object_new (TYPE_DOZING, "bus", bus, NULL);
 
 
     return dozing;
-}
-
-static Dozing *default_dozing = NULL;
-/**
- * dozing_get_default:
- *
- * Gets the default #Dozing.
- *
- * Return value: (transfer full): the default #Dozing.
- */
-Dozing *
-dozing_get_default (void)
-{
-    if (!default_dozing) {
-        default_dozing = DOZING (dozing_new ());
-    }
-    return default_dozing;
 }
 
 /**
@@ -554,7 +602,7 @@ dozing_start (Dozing  *self)
     network_manager_modem_start_monitoring (self->priv->network_manager_modem);
 
     bus_powersave_system (
-        bus_get_default (),
+        self->priv->bus,
         POWERSAVE_WIFI | POWERSAVE_KERNEL
     );
 }
@@ -584,12 +632,10 @@ dozing_stop (Dozing  *self)
     unfreeze_apps (self);
 
     bus_powersave_system (
-        bus_get_default (),
+        self->priv->bus,
         POWERSAVE_NONE
     );
 
     g_list_free_full (self->priv->apps, g_free);
     self->priv->apps = NULL;
 }
-
-
