@@ -26,6 +26,7 @@ static guint signals[LAST_SIGNAL];
 struct _BusPrivate {
     GDBusConnection *adishatz_connection;
     GDBusNodeInfo *adishatz_introspection_data;
+    guint registration_id;
     guint adishatz_owner_id;
 };
 
@@ -144,9 +145,8 @@ on_bus_acquired (GDBusConnection *connection,
                  gpointer         user_data)
 {
     Bus *self = user_data;
-    guint registration_id;
 
-    registration_id = g_dbus_connection_register_object (
+    self->priv->registration_id = g_dbus_connection_register_object (
         connection,
         ADISHATZ_DBUS_PATH,
         self->priv->adishatz_introspection_data->interfaces[0],
@@ -158,7 +158,7 @@ on_bus_acquired (GDBusConnection *connection,
 
     self->priv->adishatz_connection = g_object_ref (connection);
 
-    g_assert (registration_id > 0);
+    g_assert (self->priv->registration_id > 0);
 }
 
 static void
@@ -227,6 +227,11 @@ bus_dispose (GObject *bus)
     }
     g_clear_pointer (
       &self->priv->adishatz_introspection_data, g_dbus_node_info_unref
+    );
+
+    g_dbus_connection_unregister_object(
+        self->priv->adishatz_connection,
+        self->priv->registration_id
     );
     g_clear_object (&self->priv->adishatz_connection);
 
