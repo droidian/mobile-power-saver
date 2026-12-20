@@ -204,7 +204,7 @@ network_manager_modem_finalize (GObject *network_manager_modem)
 {
     NetworkManagerModem *self = NETWORK_MANAGER_MODEM (network_manager_modem);
 
-    g_list_free (self->priv->modem_devices);
+    g_list_free_full (self->priv->modem_devices, g_object_unref);
 
     G_OBJECT_CLASS (network_manager_modem_parent_class)->finalize (network_manager_modem);
 }
