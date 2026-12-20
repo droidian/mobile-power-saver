@@ -29,23 +29,21 @@ get_cgroups_paths (Services *self)
     GList *paths = NULL;
 
     if (self->priv->service_type == G_BUS_TYPE_SESSION) {
-        paths = get_cgroup_slices (
-            g_strdup_printf(
-                CGROUPS_USER_DIR, getuid(), getuid()
-            )
+        g_autofree char *user_dir = g_strdup_printf(
+            CGROUPS_USER_DIR, getuid(), getuid()
         );
+        g_autofree char *user_apps_dir = g_strdup_printf(
+            CGROUPS_USER_APPS_DIR, getuid(), getuid()
+        );
+        paths = get_cgroup_slices (user_dir);
         paths = g_list_concat (
             paths,
-            get_cgroup_slices (
-                g_strdup_printf(
-                    CGROUPS_USER_APPS_DIR, getuid(), getuid()
-                )
-            )
+            get_cgroup_slices (user_apps_dir)
         );
     } else {
         paths = g_list_append (
             paths,
-            g_strdup (CGROUPS_SYSTEM_SERVICES_DIR)
+            CGROUPS_SYSTEM_SERVICES_DIR
         );
     }
 
