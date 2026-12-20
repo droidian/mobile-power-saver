@@ -185,7 +185,7 @@ settings_get_default (void)
 void
 settings_free_default (void)
 {
-    if (default_settings == NULL) {
+    if (default_settings != NULL) {
         g_clear_object (&default_settings);
         default_settings = NULL;
     }
