@@ -34,7 +34,7 @@ get_cgroups_paths (Services *self)
                 CGROUPS_USER_DIR, getuid(), getuid()
             )
         );
-        paths = g_list_append (
+        paths = g_list_concat (
             paths,
             get_cgroup_slices (
                 g_strdup_printf(
