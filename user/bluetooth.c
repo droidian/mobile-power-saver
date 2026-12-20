@@ -227,7 +227,7 @@ on_bluez_proxy_properties (GDBusProxy  *proxy,
                     self->priv->connected, g_strdup (path)
                 );
             } else {
-                const char *object_path;
+                char *object_path;
 
                 GFOREACH (self->priv->connected, object_path) {
                     if (g_strcmp0 (object_path, path) == 0) {
@@ -235,6 +235,7 @@ on_bluez_proxy_properties (GDBusProxy  *proxy,
                         self->priv->connected = g_list_remove (
                             self->priv->connected, object_path
                         );
+                        g_free (object_path);
                         break;
                     }
                 }
