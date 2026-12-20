@@ -258,9 +258,6 @@ mpris_dispose (GObject *mpris)
     Mpris *self = MPRIS (mpris);
     struct Player *player;
 
-    GFOREACH (self->priv->players, player)
-        clear_player (player);
-
     g_clear_object (&self->priv->dbus_proxy);
 
     G_OBJECT_CLASS (mpris_parent_class)->dispose (mpris);
@@ -270,6 +267,9 @@ static void
 mpris_finalize (GObject *mpris)
 {
     Mpris *self = MPRIS (mpris);
+
+    GFOREACH (self->priv->players, player)
+        clear_player (player);
 
     g_list_free (self->priv->players);
 
