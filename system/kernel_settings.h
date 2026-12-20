@@ -45,7 +45,7 @@ GType           kernel_settings_get_type      (void) G_GNUC_CONST;
 
 GObject*        kernel_settings_new           (void);
 void            kernel_settings_set_powersave (KernelSettings *self,
-                                               gboolean        powersave);
+                                               gboolean        enabled);
 
 G_END_DECLS
 

@@ -14,6 +14,8 @@ struct _KernelSettingsPrivate {
     GList *affinities;
     gchar *little_cpu_mask;
     gchar *all_cpu_mask;
+
+    gboolean enabled;
 };
 
 G_DEFINE_TYPE_WITH_CODE (
@@ -64,6 +66,7 @@ kernel_settings_init (KernelSettings *self)
     self->priv->affinities = get_affinities ();
     self->priv->little_cpu_mask = g_strdup_printf ("%x", get_little_cpu_mask ());
     self->priv->all_cpu_mask = g_strdup_printf ("%x", get_all_cpu_mask ());
+    self->priv->enabled = FALSE;
 
     /* Waking up from suspend for incoming data from the modem
      * TODO: SDM845 only, how can I detect this?
@@ -114,15 +117,21 @@ kernel_settings_new (void)
  * Set kernel_settings devices to powersave
  *
  * @param #KernelSettings
- * @param powersave: True to enable powersave
+ * @param enabled: True to enable powersave
  */
 void
 kernel_settings_set_powersave (KernelSettings *self,
-                               gboolean        powersave)
+                               gboolean        enabled)
 {
     const char *affinity;
-    const char *affinity_value = powersave ? self->priv->little_cpu_mask :
+    const char *affinity_value = enabled ? self->priv->little_cpu_mask :
                                              self->priv->all_cpu_mask;
+
+    if (enabled == self->priv->enabled)
+        return;
+
+    self->priv->enabled = enabled;
+    g_message("Kernel powersaving: %d", enabled);
 
     if (affinity_value != NULL) {
         GFOREACH (self->priv->affinities, affinity) {
@@ -146,7 +155,7 @@ kernel_settings_set_powersave (KernelSettings *self,
         }
     }
 
-    if (powersave) {
+    if (enabled) {
         write_to_file (
             "/proc/sys/vm/compaction_proactiveness", "0"
         );
@@ -168,5 +177,3 @@ kernel_settings_set_powersave (KernelSettings *self,
         );
     }
 }
-
-
