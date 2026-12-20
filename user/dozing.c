@@ -25,26 +25,29 @@
 #include "../common/services.h"
 #include "../common/utils.h"
 
-#define DOZING_PRE_SLEEP          10
-#define DOZING_MINIMAL_SLEEP      120
-#define DOZING_LIGHT_SLEEP        300
-#define DOZING_LIGHT_MAINTENANCE  20
-#define DOZING_MEDIUM_SLEEP       600
-#define DOZING_MEDIUM_MAINTENANCE 30
-#define DOZING_FULL_SLEEP         1200
-#define DOZING_FULL_MAINTENANCE   40
+/*
+Inactivity	Sleep	Maintenance
+0 min    	2 min    	20 sec
+15 min	    6.5 min     	23 sec
+30 min	    11 min      	26 sec
+45 min	    15.5 min	    30 sec
+1 hour	    20 min      	33 sec
+1.5 hours   	22.5 min	    40 sec
+2 hours     	25 min      	46 sec
+2.5 hours   	27.5 min	    53 sec
+3 hours     	30 min      	60 sec
+*/
+#define DOZING_PRE_SLEEP               10
+#define DOZING_MIN_SLEEP               120
+#define DOZING_INITIAL_SLEEP           1200
+#define DOZING_MAX_SLEEP               1800
+#define DOZING_MIN_MAINTENANCE         20
+#define DOZING_MAX_MAINTENANCE         60
+#define DOZING_INITIAL_RAMPUP_TIME     3600   // 1 hour
+#define DOZING_FINAL_RAMPUP_TIME       10800  // 3 hours
+
 #define MODEM_APPLY_DELAY 500
 #define ALARM_DELAY 60
-
-enum DozingType {
-    DOZING_LIGHT_1,
-    DOZING_LIGHT_2,
-    DOZING_LIGHT_3,/* ~= 15 minutes */
-    DOZING_MEDIUM_1,
-    DOZING_MEDIUM_2,
-    DOZING_MEDIUM_3, /* ~= 45 minutes */
-    DOZING_FULL
-};
 
 struct _DozingPrivate {
     GList *apps;
@@ -58,7 +61,7 @@ struct _DozingPrivate {
 
     GList *suspend_services;
 
-    guint type;
+    gint64 last_active;
     guint timeout_id;
 
     gboolean radio_power_saving;
@@ -86,27 +89,55 @@ static gboolean freeze (Dozing *self);
 static gboolean unfreeze (Dozing *self);
 
 static guint
+get_inactivity_seconds (Dozing *self)
+{
+    gint64 now;
+    gint64 elapsed;
+
+    if (self->priv->last_active == 0)
+        return 0;
+
+    now = g_get_monotonic_time ();
+    elapsed = now - self->priv->last_active;
+
+    if (elapsed <= 0)
+        return 0;
+
+    return (guint)(elapsed / G_TIME_SPAN_SECOND);
+}
+
+static guint
 get_maintenance (Dozing *self)
 {
-    if (self->priv->type < DOZING_MEDIUM_1)
-        return DOZING_LIGHT_MAINTENANCE;
-    else if (self->priv->type < DOZING_FULL)
-        return DOZING_MEDIUM_MAINTENANCE;
-    else
-        return DOZING_FULL_MAINTENANCE;
+    guint inactivity = get_inactivity_seconds (self);
+
+    if (inactivity >= DOZING_FINAL_RAMPUP_TIME)
+        return DOZING_MAX_MAINTENANCE;
+
+    return DOZING_MIN_MAINTENANCE +
+        (DOZING_MAX_MAINTENANCE - DOZING_MIN_MAINTENANCE) *
+        inactivity / DOZING_FINAL_RAMPUP_TIME;
 }
 
 static guint
 get_sleep (Dozing *self)
 {
-    if (self->priv->type < DOZING_LIGHT_2)
-        return DOZING_MINIMAL_SLEEP;
-    else if (self->priv->type < DOZING_MEDIUM_1)
-        return DOZING_LIGHT_SLEEP;
-    else if (self->priv->type < DOZING_FULL)
-        return DOZING_MEDIUM_SLEEP;
-    else
-        return DOZING_FULL_SLEEP;
+    guint inactivity = get_inactivity_seconds (self);
+
+    if (inactivity <= DOZING_INITIAL_RAMPUP_TIME) {
+        return DOZING_MIN_SLEEP +
+            (DOZING_INITIAL_SLEEP - DOZING_MIN_SLEEP) *
+            inactivity / DOZING_INITIAL_RAMPUP_TIME;
+    }
+
+    if (inactivity < DOZING_FINAL_RAMPUP_TIME) {
+        return DOZING_INITIAL_SLEEP +
+            (DOZING_MAX_SLEEP - DOZING_INITIAL_SLEEP) *
+            (inactivity - DOZING_INITIAL_RAMPUP_TIME) /
+            (DOZING_FINAL_RAMPUP_TIME - DOZING_INITIAL_RAMPUP_TIME);
+    }
+
+    return DOZING_MAX_SLEEP;
 }
 
 static void
@@ -132,9 +163,6 @@ queue_next_freeze (Dozing *self)
             self
         );
     }
-
-    if (self->priv->type < DOZING_FULL)
-        self->priv->type += 1;
 }
 
 static void
@@ -512,6 +540,8 @@ dozing_init (Dozing *self)
 {
     self->priv = dozing_get_instance_private (self);
 
+    self->priv->last_active = g_get_monotonic_time ();
+
     self->priv->clocks = CLOCKS (clocks_new ());
     self->priv->network_manager = NETWORK_MANAGER (network_manager_new ());
     self->priv->network_manager_modem = NETWORK_MANAGER_MODEM (
@@ -528,7 +558,6 @@ dozing_init (Dozing *self)
 
     self->priv->apps = NULL;
     self->priv->bus = NULL;
-    self->priv->type = DOZING_LIGHT_1;
 
     self->priv->radio_power_saving = settings_get_radio_powersaving (
         settings_get_default()
@@ -590,9 +619,10 @@ dozing_start (Dozing  *self)
 
     g_message ("Start dozing");
 
+    self->priv->last_active = g_get_monotonic_time ();
+
     self->priv->apps = get_applications();
 
-    self->priv->type = DOZING_LIGHT_1;
     self->priv->timeout_id = g_timeout_add_seconds (
         DOZING_PRE_SLEEP,
         (GSourceFunc) freeze,
@@ -620,6 +650,8 @@ dozing_stop (Dozing  *self)
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 
     g_message ("Stop dozing");
+
+    self->priv->last_active = 0;
 
     powersave_modem (self, FALSE);
 
