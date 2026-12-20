@@ -116,7 +116,7 @@ settings_class_init (SettingsClass *klass)
 static void
 settings_init (Settings *self)
 {
-    GSettings *power_settings = g_settings_new ("org.gnome.settings-daemon.plugins.power");
+    g_autoptr (GSettings) power_settings = g_settings_new ("org.gnome.settings-daemon.plugins.power");
     self->priv = settings_get_instance_private (self);
 
     self->priv->settings = g_settings_new (APP_ID);
