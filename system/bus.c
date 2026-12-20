@@ -8,8 +8,8 @@
 #include "config.h"
 #include "../common/utils.h"
 
-#define ADISHATZ_DBUS_NAME "org.adishatz.Mps"
-#define ADISHATZ_DBUS_PATH "/org/adishatz/Mps"
+#define DBUS_NAME "org.adishatz.Mps"
+#define DBUS_PATH "/org/adishatz/Mps"
 
 /* signals */
 enum
@@ -24,10 +24,10 @@ enum
 static guint signals[LAST_SIGNAL];
 
 struct _BusPrivate {
-    GDBusConnection *adishatz_connection;
-    GDBusNodeInfo *adishatz_introspection_data;
+    GDBusConnection *connection;
+    GDBusNodeInfo *introspection_data;
     guint registration_id;
-    guint adishatz_owner_id;
+    guint owner_id;
 };
 
 G_DEFINE_TYPE_WITH_CODE (Bus, bus, G_TYPE_OBJECT,
@@ -133,7 +133,7 @@ handle_set_property (GDBusConnection  *connection,
     return FALSE;
 }
 
-static const GDBusInterfaceVTable adishatz_interface_vtable = {
+static const GDBusInterfaceVTable interface_vtable = {
     handle_method_call,
     handle_get_property,
     handle_set_property
@@ -148,15 +148,15 @@ on_bus_acquired (GDBusConnection *connection,
 
     self->priv->registration_id = g_dbus_connection_register_object (
         connection,
-        ADISHATZ_DBUS_PATH,
-        self->priv->adishatz_introspection_data->interfaces[0],
-        &adishatz_interface_vtable,
+        DBUS_PATH,
+        self->priv->introspection_data->interfaces[0],
+        &interface_vtable,
         user_data,
         NULL,
         NULL
     );
 
-    self->priv->adishatz_connection = g_object_ref (connection);
+    self->priv->connection = g_object_ref (connection);
 
     g_assert (self->priv->registration_id > 0);
 }
@@ -222,18 +222,18 @@ bus_dispose (GObject *bus)
 {
     Bus *self = BUS (bus);
 
-    if (self->priv->adishatz_owner_id != 0) {
-        g_bus_unown_name (self->priv->adishatz_owner_id);
+    if (self->priv->owner_id != 0) {
+        g_bus_unown_name (self->priv->owner_id);
     }
     g_clear_pointer (
-      &self->priv->adishatz_introspection_data, g_dbus_node_info_unref
+      &self->priv->introspection_data, g_dbus_node_info_unref
     );
 
     g_dbus_connection_unregister_object(
-        self->priv->adishatz_connection,
+        self->priv->connection,
         self->priv->registration_id
     );
-    g_clear_object (&self->priv->adishatz_connection);
+    g_clear_object (&self->priv->connection);
 
     G_OBJECT_CLASS (bus_parent_class)->dispose (bus);
 }
@@ -303,13 +303,13 @@ bus_init (Bus *self)
 {
     self->priv = bus_get_instance_private (self);
 
-    self->priv->adishatz_introspection_data = bus_init_path (
-        ADISHATZ_DBUS_NAME,
+    self->priv->introspection_data = bus_init_path (
+        DBUS_NAME,
         "/org/adishatz/Mps/org.adishatz.Mps.xml",
-        &self->priv->adishatz_owner_id,
+        &self->priv->owner_id,
         self
     );
-    self->priv->adishatz_connection = NULL;
+    self->priv->connection = NULL;
 }
 
 /**
@@ -345,10 +345,10 @@ bus_prepare_for_sleep (Bus         *self,
                        SuspendMode  mode)
 {
     g_dbus_connection_emit_signal (
-        self->priv->adishatz_connection,
+        self->priv->connection,
         NULL,
-        ADISHATZ_DBUS_PATH,
-        ADISHATZ_DBUS_NAME,
+        DBUS_PATH,
+        DBUS_NAME,
         "PrepareForSleep",
         g_variant_new ("(i)", mode),
         NULL
