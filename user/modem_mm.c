@@ -196,7 +196,7 @@ modem_mm_finalize (GObject *modem_mm)
 {
     ModemMM *self = MODEM_MM (modem_mm);
 
-    g_list_free (self->priv->modems);
+    g_list_free_full (self->priv->modems, g_object_unref);
 
     G_OBJECT_CLASS (modem_mm_parent_class)->finalize (modem_mm);
 }
