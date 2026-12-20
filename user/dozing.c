@@ -321,22 +321,12 @@ freeze (Dozing *self)
         self
     );
 
-    bus_powersave_system (
-        self->priv->bus,
-        POWERSAVE_ALL
-    );
-
     return FALSE;
 }
 
 static gboolean
 unfreeze (Dozing *self)
 {
-    bus_powersave_system (
-        self->priv->bus,
-        POWERSAVE_WIFI | POWERSAVE_KERNEL | POWERSAVE_DEVICES | POWERSAVE_UFS
-    );
-
     powersave_modem (self, FALSE);
 
     unfreeze_services (self);
@@ -363,6 +353,10 @@ on_bus_prepare_for_sleep (Bus      *bus,
         case SYSTEM_SUSPEND_LEAVE:
             g_message("Suspend finish");
             queue_next_freeze (self);
+            bus_powersave_system (
+                self->priv->bus,
+                POWERSAVE_ALL
+            );
             bus_boost_system (
                 self->priv->bus,
                 FALSE
@@ -375,6 +369,10 @@ on_bus_prepare_for_sleep (Bus      *bus,
         default:
             g_message("Suspend start");
             freeze_services (self);
+            bus_powersave_system (
+                self->priv->bus,
+                POWERSAVE_WIFI | POWERSAVE_KERNEL | POWERSAVE_DEVICES | POWERSAVE_UFS
+            );
             bus_boost_system (
                 self->priv->bus,
                 TRUE
@@ -633,7 +631,7 @@ dozing_start (Dozing  *self)
 
     bus_powersave_system (
         self->priv->bus,
-        POWERSAVE_WIFI | POWERSAVE_KERNEL
+        POWERSAVE_ALL
     );
 }
 
