@@ -129,9 +129,9 @@ cpufreq_set_powersave (Cpufreq  *cpufreq,
 }
 
 /**
- * cpufreq_set_powersave:
+ * cpufreq_set_boost:
  *
- * Set cpufreq devices to powersave
+ * Enable cpufreq boost
  *
  * @param #Cpufreq
  * @param enabled: Enable CPU boosting
