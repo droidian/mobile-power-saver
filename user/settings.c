@@ -57,7 +57,7 @@ on_setting_changed (GSettings  *settings,
 static gboolean
 notify_settings (Settings *self)
 {
-    g_autoptr(GSettingsSchema) schema = g_settings_schema_source_lookup (
+    g_autoptr (GSettingsSchema) schema = g_settings_schema_source_lookup (
         g_settings_schema_source_get_default (),
         APP_ID,
         TRUE);
@@ -71,6 +71,8 @@ notify_settings (Settings *self)
             self
         );
     }
+
+    g_strfreev (keys);
 
     return FALSE;
 }
