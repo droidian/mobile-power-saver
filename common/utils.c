@@ -193,7 +193,7 @@ get_little_cpu_mask (void)
     }
 
     cpus = g_strsplit (g_strstrip (contents), " ", -1);
-    for (gint i = 0; cpus[i]; i++)
+    for (guint i = 0; cpus[i]; i++)
         mask |= 1u << g_ascii_strtoull (cpus[i], NULL, 10);
 
     return mask;
@@ -230,3 +230,4 @@ bytes_from_mask (guint8 mask)
         G_VARIANT_TYPE_BYTE, &mask, 1, sizeof (guint8)
     );
 }
+
