@@ -369,7 +369,7 @@ on_bus_prepare_for_sleep (Bus      *bus,
             break;
         default:
             g_message("Suspend start");
-            freeze_services (self);
+            //freeze_services (self);
             /* We need some power to resume */
             bus_powersave_system (
                 self->priv->bus,

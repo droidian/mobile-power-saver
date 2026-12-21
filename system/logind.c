@@ -50,7 +50,7 @@ on_power_button_pressed (PowerButton *power_button,
 {
     Logind *self = LOGIND (user_data);
 
-    bus_prepare_for_sleep (self->priv->bus, SYSTEM_SUSPEND_STOP);
+    //bus_prepare_for_sleep (self->priv->bus, SYSTEM_SUSPEND_STOP);
 }
 
 static void
@@ -339,4 +339,5 @@ logind_sleep_uninhibit (Logind *self)
         self->priv->inhibit_fd = -1;
     }
 }
+
 
