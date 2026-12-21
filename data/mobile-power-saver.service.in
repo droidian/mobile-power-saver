@@ -1,5 +1,6 @@
 [Unit]
 Description=Mobile Power Saver
+After=gnome-session-initialized.target
 
 [Service]
 Type=exec
