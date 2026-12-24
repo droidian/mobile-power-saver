@@ -1,0 +1,35 @@
+diff --git a/plugins/power/gsd-power-manager.c b/plugins/power/gsd-power-manager.c
+index 319c4215..78f57a0b 100644
+--- a/plugins/power/gsd-power-manager.c
++++ b/plugins/power/gsd-power-manager.c
+@@ -1741,6 +1741,7 @@ idle_set_mode (GsdPowerManager *manager, GsdPowerIdleMode mode)
+         GError *error = NULL;
+         gint idle_percentage;
+         GsdPowerActionType action_type;
++        GsdPowerIdleMode previous_idle_mode = manager->current_idle_mode;
+ 
+         /* Ignore attempts to set "less idle" modes */
+         if (mode <= manager->current_idle_mode &&
+@@ -1820,7 +1821,11 @@ idle_set_mode (GsdPowerManager *manager, GsdPowerIdleMode mode)
+         /* turn on screen and restore user-selected brightness level */
+         } else if (mode == GSD_POWER_IDLE_MODE_NORMAL) {
+ 
+-                backlight_enable (manager);
++                /* Do not enable backlight if we are just dim or normal
++		 * We are coming from suspend/resume path
++		 */
++                if (previous_idle_mode > GSD_POWER_IDLE_MODE_DIM)
++                    backlight_enable (manager);
+ 
+                 /* reset brightness if we dimmed */
+                 if (manager->backlight && manager->pre_dim_brightness >= 0) {
+@@ -2774,9 +2779,6 @@ handle_suspend_actions (GsdPowerManager *manager)
+ static void
+ handle_resume_actions (GsdPowerManager *manager)
+ {
+-        /* ensure we turn the panel back on after resume */
+-        backlight_enable (manager);
+-
+         /* set up the delay again */
+         inhibit_suspend (manager);
+ }

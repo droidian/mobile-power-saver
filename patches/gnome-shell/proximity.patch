@@ -1,0 +1,38 @@
+diff --git a/js/dbusServices/sensorDaemon/proximityMonitoring.js b/js/dbusServices/sensorDaemon/proximityMonitoring.js
+index a08b033a9..78627765a 100644
+--- a/js/dbusServices/sensorDaemon/proximityMonitoring.js
++++ b/js/dbusServices/sensorDaemon/proximityMonitoring.js
+@@ -41,12 +41,10 @@ export const ProximityMonitoring = class {
+ 
+         log("PROXIMITYMONITORING: near changed: " + this._sensorDaemon.proximityNear);
+ 
+-        if (!this._screenOff && this._sensorDaemon.proximityNear) {
++        if (this._displayConfigProxy.PowerSaveMode == 0 && this._sensorDaemon.proximityNear) {
+             this._displayConfigProxy.PowerSaveMode = 3;
+-            this._screenOff = true;
+-        } else if (this._screenOff && !this._sensorDaemon.proximityNear) {
++        } else if (this._displayConfigProxy.PowerSaveMode == 3 && !this._sensorDaemon.proximityNear) {
+             this._displayConfigProxy.PowerSaveMode = 0;
+-            this._screenOff = false;
+         }
+     }
+ 
+@@ -65,7 +63,6 @@ export const ProximityMonitoring = class {
+ 
+         if (this._sensorDaemon.proximityNear) {
+             this._displayConfigProxy.PowerSaveMode = 3;
+-            this._screenOff = true;
+         }
+     }
+ 
+@@ -76,9 +73,8 @@ export const ProximityMonitoring = class {
+         this._claimedSensor = false;
+         this._sensorDaemon.releaseProximity();
+ 
+-        if (this._screenOff) {
++        if (this._displayConfigProxy.PowerSaveMode == 3) {
+             this._displayConfigProxy.PowerSaveMode = 0;
+-            this._screenOff = false;
+         }
+     }
+ 

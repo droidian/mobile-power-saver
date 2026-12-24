@@ -1,0 +1,136 @@
+diff --git a/js/misc/powerManager.js b/js/misc/powerManager.js
+index 5b55f6d17..c4d742245 100644
+--- a/js/misc/powerManager.js
++++ b/js/misc/powerManager.js
+@@ -250,53 +250,28 @@ export class PowerManager {
+                 if (ongoingAction !== 'suspend' && ongoingAction !== 'suspend-forced' && ongoingAction !== 'hibernate')
+                     throw new Error(`Woke up with reason 'suspend-wakeup' but no ongoing suspend/suspend-forced/hibernate, but rather '${ongoingAction}'`);
+ 
+-                if (this._suspendAgainTimeout)
+-                    throw new Error('this._suspendAgainTimeout set and suspend-wakeup happened');
+-
+-                if (await this._isInPocket()) {
+-                    // If we woke up from suspend while in a pocket, try to suspend
+-                    // again after 10s. If nothing happened (or we were always in pocket)
+-                    // during those 10 seconds, we silently move to the "blank" action.
+-                    // Unfortunately we can't detect whether the wakeup came from
+-                    // the power button here.
+-                    log('POWERMANAGER: woke up from suspend while in pocket, suspending again in 10 seconds without user activity');
+-
+-                    if (!this._userActiveId) {
+-                        this._userActiveId = this._idleMonitor.add_user_active_watch(
+-                            () => this._onUserActive().catch(e => console.error(e)));
+-                    }
+-
+-                    this._suspendAgainTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 10 * 1000, () => {
+-                        this._isInPocket().then(inPocket => {
+-                            if (this._isInAction !== ongoingAction)
+-                                throw new Error(`Suspend again timeout finished, but action is no longer '${ongoingAction}', but rather '${this._isInAction}'`);
+-
+-                            if (!inPocket) {
+-                                log('POWERMANAGER: 10 seconds have passed, were no longer in pocket, moving to blank action');
+-                                this._isInAction = 'blank';
+-                                return;
+-                            }
+-
+-                            log('POWERMANAGER: no power press seen in 10 seconds and still in pocket, suspending again');
+-
+-                            this._suspended = true;
+-
+-                            this._loginManager.suspend().catch(e => {
+-                                log(`POWERMANAGER: failed to suspend again: ${e}`);
+-                                delete this._isInAction;
+-                                delete this._suspended;
+-                                this._turnOnScreen();
+-                            });
+-                        });
+-
+-                        delete this._suspendAgainTimeout;
+-                        return GLib.SOURCE_REMOVE;
+-                    });
+-
+-                    return false;
+-                }
+-
+-                break;
++                const wokeByPowerButton = this._wakeupPowerPress;
++                delete this._wakeupPowerPress;
++
++                /* Screen will be turned on later for onGoingAction */
++                if (wokeByPowerButton)
++                    break;
++
++                /*
++                 * Woken by something else (e.g. RTC alarm)
++                 */
++                log('POWERMANAGER: woke up from suspend without power button');
++                this._actionStartCancellable?.cancel();
++		if (this._dimIdleWatchId) {
++		    this._idleMonitor.remove_watch(this._dimIdleWatchId);
++		    delete this._dimIdleWatchId;
++		}
++
++		if (this._screensaverIdleWatchId) {
++		    this._idleMonitor.remove_watch(this._screensaverIdleWatchId);
++		    delete this._screensaverIdleWatchId;
++		}
++                return true;
+             case 'user-active':
+                 if (ongoingAction !== 'dim' && (await this._isInPocket()))
+                     return false;
+@@ -364,12 +339,6 @@ export class PowerManager {
+                 break;
+             case 'suspend':
+             case 'suspend-forced':
+-                if (this._suspendAgainTimeout) {
+-                    log("POWERMANAGER: removing suspend again source on cancel");
+-                    GLib.source_remove(this._suspendAgainTimeout);
+-                    delete this._suspendAgainTimeout;
+-                }
+-
+                 this._turnOnScreen();
+                 break;
+             case 'hibernate':
+@@ -430,16 +399,12 @@ export class PowerManager {
+         log("POWERMANAGER: prepareForSleep: suspending=" + aboutToSuspend + " this._suspended=" + this._suspended);
+ 
+         if (aboutToSuspend) {
++            delete this._wakeupPowerPress;
+             if (this._suspendWarningNotification) {
+                 this._suspendWarningNotification.destroy();
+                 delete this._suspendWarningNotification;
+             }
+ 
+-            if (this._suspendAgainTimeout) {
+-                GLib.source_remove(this._suspendAgainTimeout);
+-                delete this._suspendAgainTimeout;
+-            }
+-
+             if ((this._isInAction !== "suspend" && this._isInAction !== "hibernate") || this._cancellingActionLock) {
+                 // when suspending via "systemctl suspend", we don't go via our
+                 // power manager, still make sure screen get locked etc.
+@@ -489,10 +454,6 @@ export class PowerManager {
+ 
+             if (this._isInAction) {
+                 await this._maybeCancelAction('suspend-wakeup');
+-            } else {
+-                // no ongoing action, we were probably suspended via the kernel
+-                // directly. Still make sure the screen gets turned on...
+-                this._turnOnScreen();
+             }
+         }
+     }
+@@ -1145,7 +1106,12 @@ log("POWERMANAGER: turn on this._fadeInTimeout " + this._fadeInTimeout + " this.
+         } else {
+  //   log("POWERMANAGER: power key press, flags " +  event.get_flags() + " " + (event.get_flags() & Clutter.EventFlags.FLAG_INPUT_METHOD));
+ 
+-            if (this._ignoreInputAfterSuspend) {
++            if (this._suspended || this._ignoreInputAfterSuspend) {
++                // might be the press that woke us up
++                this._wakeupPowerPress = true;
++            }
++
++            if (this._ignoreInputAfterSuspend && this._isInAction !== 'blank') {
+                 log("POWERMANAGER: ignoring power key press (event age " + (timeNowMs - eventTimeMs) + "ms) after suspend wakeup (" + (timeNowMs - this._ignoreInputAfterSuspendStartMs) + "ms after wakeup)");
+                 return;
+             }
