@@ -339,5 +339,3 @@ logind_sleep_uninhibit (Logind *self)
         self->priv->inhibit_fd = -1;
     }
 }
-
-
