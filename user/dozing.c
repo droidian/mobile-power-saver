@@ -423,7 +423,12 @@ on_phone_call (Modem    *modem,
     Dozing *self = DOZING (user_data);
 
     g_message ("New phone call");
+    /* Above code is here only to cancel any suspend
+     * GNOME Shell (when resuming from suspend for a call does not
+     * turn screen on
+     */
     dozing_stop (self);
+    dozing_start(self);
 }
 
 static void
