@@ -9,7 +9,6 @@
 
 #include "bus.h"
 #include "logind.h"
-#include "power_button.h"
 #include "rtc_alarm.h"
 #include "../common/define.h"
 
@@ -21,7 +20,6 @@
 struct _LogindPrivate {
     GDBusProxy *manager_proxy;
     Bus *bus;
-    PowerButton *power_button;
     RtcAlarm *rtc_alarm;
 
     gboolean can_suspend;
@@ -43,15 +41,6 @@ enum {
 };
 
 static GParamSpec *properties[N_PROPERTIES];
-
-static void
-on_power_button_pressed (PowerButton *power_button,
-                         gpointer     user_data)
-{
-    Logind *self = LOGIND (user_data);
-
-    //bus_prepare_for_sleep (self->priv->bus, SYSTEM_SUSPEND_STOP);
-}
 
 static void
 on_logind_proxy_signal (GDBusProxy  *proxy,
@@ -178,7 +167,6 @@ logind_dispose (GObject *logind)
     Logind *self = LOGIND (logind);
 
     g_clear_object (&self->priv->manager_proxy);
-    g_clear_object (&self->priv->power_button);
     g_clear_object (&self->priv->rtc_alarm);
 
     G_OBJECT_CLASS (logind_parent_class)->dispose (logind);
@@ -224,7 +212,6 @@ logind_init (Logind *self)
     self->priv = logind_get_instance_private (self);
 
     self->priv->rtc_alarm = RTC_ALARM (rtc_alarm_new ());
-    self->priv->power_button = POWER_BUTTON (power_button_new ());
 
     self->priv->bus = NULL;
     self->priv->can_suspend = FALSE;
@@ -251,13 +238,6 @@ logind_init (Logind *self)
     );
 
     check_can_suspend (self);
-
-    g_signal_connect (
-        self->priv->power_button,
-        "power-button-pressed",
-        G_CALLBACK (on_power_button_pressed),
-        self
-    );
 }
 
 /**
@@ -339,3 +319,4 @@ logind_sleep_uninhibit (Logind *self)
         self->priv->inhibit_fd = -1;
     }
 }
+

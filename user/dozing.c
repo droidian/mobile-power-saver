@@ -362,10 +362,6 @@ on_bus_prepare_for_sleep (Bus      *bus,
                 FALSE
             );
             break;
-        case SYSTEM_SUSPEND_STOP:
-            g_message("Suspend deinit");
-            dozing_stop (self);
-            break;
         default:
             g_message("Suspend start");
             /* We need some power to resume */
@@ -694,4 +690,5 @@ dozing_stop (Dozing  *self)
     g_list_free_full (self->priv->apps, g_free);
     self->priv->apps = NULL;
 }
+
 

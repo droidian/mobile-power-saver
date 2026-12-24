@@ -10,7 +10,6 @@ mps_sources = [
   'logind.c',
   'main.c',
   'manager.c',
-  'power_button.c',
   'rtc_alarm.c',
   'ufs.c',
   '../common/services.c',
