@@ -114,10 +114,7 @@ wifi_set_wowlan (WiFi     *self,
 
         /* Let the firmware keep running during suspend instead of
          * mac80211 tearing down the interface and reloading firmware on resume.
-         * Wake triggers: AP disconnect and magic packet only (no pattern/any,
-         * otherwise broadcast traffic would wake the phone constantly).
          */
-        NLA_PUT_FLAG (msg, NL80211_WOWLAN_TRIG_DISCONNECT);
         NLA_PUT_FLAG (msg, NL80211_WOWLAN_TRIG_MAGIC_PKT);
 
         nla_nest_end (msg, triggers);
