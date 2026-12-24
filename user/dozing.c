@@ -417,6 +417,16 @@ on_setting_changed (Settings   *settings,
 }
 
 static void
+on_phone_call (Modem    *modem,
+               gpointer  user_data)
+{
+    Dozing *self = DOZING (user_data);
+
+    g_message ("New phone call");
+    dozing_stop (self);
+}
+
+static void
 on_connection_type_wifi (NetworkManager *network_manager,
                          gboolean        enabled,
                          gpointer        user_data)
@@ -578,6 +588,14 @@ dozing_init (Dozing *self)
         G_CALLBACK (on_connection_type_wifi),
         self
     );
+
+    g_signal_connect (
+        self->priv->modem,
+        "phone-call",
+        G_CALLBACK (on_phone_call),
+        self
+    );
+
 
     network_manager_check_wifi (self->priv->network_manager);
 }
