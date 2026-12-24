@@ -18,8 +18,7 @@ dbus_service_dir = join_paths(data_dir, 'dbus-1/system-services')
 systemd_system_dir = join_paths(get_option('prefix'), 'lib/systemd/system')
 systemd_user_dir = join_paths(get_option('prefix'), 'lib/systemd/user')
 bin_dir = join_paths(get_option('prefix'), get_option('bindir'))
-sbin_dir = join_paths(get_option('prefix'), get_option('sbindir'))
-
+libexec_dir = join_paths(get_option('prefix'), 'libexec')
 
 wifi_enabled = get_option('wifi')
 mm_enabled = get_option('mm')
@@ -30,7 +29,7 @@ config_h.set_quoted('PACKAGE_VERSION', meson.project_version())
 config_h.set('MPS_RESOURCES', '"' + mps_resource + '"')
 config_h.set('DEVICES_JSON', '"' + devices_json + '"')
 config_h.set('BIN_DIR', bin_dir)
-config_h.set('SBIN_DIR', sbin_dir)
+config_h.set('LIBEXEC_DIR', libexec_dir)
 config_h.set_quoted('GETTEXT_PACKAGE', 'mps')
 config_h.set_quoted('LOCALEDIR', localedir)
 

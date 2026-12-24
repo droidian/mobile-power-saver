@@ -30,6 +30,6 @@ endif
 
 executable('mobile-power-saver', mps_sources,
   dependencies: mps_deps,
-  install_dir: sbin_dir,
+  install_dir: libexec_dir,
   install: true,
 )
