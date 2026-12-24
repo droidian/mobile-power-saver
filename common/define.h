@@ -43,8 +43,7 @@ typedef enum {
 
 typedef enum {
     SYSTEM_SUSPEND_ENTER,
-    SYSTEM_SUSPEND_LEAVE,
-    SYSTEM_SUSPEND_STOP
+    SYSTEM_SUSPEND_LEAVE
 } SuspendMode;
 
 #endif
