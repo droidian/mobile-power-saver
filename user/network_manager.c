@@ -94,7 +94,7 @@ add_device (NetworkManager *self,
 
     if (error != NULL) {
         g_warning (
-            "Can't read DeviceType: %s",
+            "Can't read device type: %s",
             error->message
         );
         return;
@@ -437,4 +437,3 @@ network_manager_has_ap (NetworkManager *self)
 {
     return self->priv->access_point;
 }
-

@@ -131,7 +131,7 @@ add_device (NetworkManagerModem *self,
 
     if (error != NULL) {
         g_warning (
-            "Can't read DeviceType: %s",
+            "Can't read modem device type: %s",
             error->message
         );
         g_clear_object (&network_device_proxy);
