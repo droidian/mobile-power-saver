@@ -359,6 +359,10 @@ on_bus_prepare_for_sleep (Bus      *bus,
         case SYSTEM_SUSPEND_LEAVE:
             g_message("Suspend finish");
             queue_next_freeze (self);
+            /* This will generate an error as wpa-supplicant is not
+             * present on resume but as we were settings wifi powersave
+             * on suspend, not an issue
+             */
             bus_powersave_system (
                 self->priv->bus,
                 POWERSAVE_ALL

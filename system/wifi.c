@@ -364,5 +364,3 @@ wifi_set_powersave (WiFi     *self,
 
     wifi_set_wowlan (self, powersave);
 }
-
-
