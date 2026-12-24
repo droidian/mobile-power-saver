@@ -64,6 +64,8 @@ on_logind_proxy_signal (GDBusProxy  *proxy,
 
     if (suspending)
         logind_sleep_uninhibit (self);
+    else
+        rtc_alarm_clear (self->priv->rtc_alarm);
 }
 
 static void
