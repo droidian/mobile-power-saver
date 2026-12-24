@@ -20,6 +20,7 @@ struct _ModemMMPrivate {
     MMManager *manager;
 
     GList *modems;
+    GList *voices;
     MMModemState state;
 
     gint64 connected_timestamp;
@@ -104,6 +105,16 @@ modem_mm_reset_powersave (Modem *self)
 }
 
 static void
+on_phone_call(MMModemVoice *voice,
+              MMCall       *call,
+              gpointer      user_data)
+{
+    Modem *self = MODEM(user_data);
+
+    g_signal_emit_by_name(self, "phone-call");
+}
+
+static void
 on_state_changed (MMModem *modem,
                   MMModemState old_state,
                   MMModemState new_state,
@@ -131,10 +142,23 @@ on_modem_added (MMManager *modem_manager,
 {
     ModemMM *self = MODEM_MM (user_data);
     MMModem *modem;
+    MMModemVoice *voice;
 
     modem = mm_object_get_modem(modem_object);
-    if (modem) {
-        self->priv->modems = g_list_append (self->priv->modems, modem);
+    if (modem == NULL)
+        return;
+
+    self->priv->modems = g_list_append (self->priv->modems, modem);
+
+    voice = mm_object_get_modem_voice(modem_object);
+    if (voice != NULL) {
+        self->priv->voices = g_list_append (self->priv->voices, voice);
+        g_signal_connect(
+            voice,
+            "call-added",
+            G_CALLBACK(on_phone_call),
+            self
+        );
     }
 
     g_signal_connect (
@@ -162,6 +186,7 @@ on_modem_removed (MMManager *modem_manager,
 {
     ModemMM *self = MODEM_MM (user_data);
     MMModem *modem;
+    MMModemVoice *voice;
     const char *path;
 
     path = mm_object_get_path(modem_object);
@@ -175,6 +200,18 @@ on_modem_removed (MMManager *modem_manager,
                 self
             );
             g_clear_object (&modem);
+            break;
+        }
+    }
+    GFOREACH (self->priv->voices, voice) {
+        if (g_strcmp0 (mm_call_get_path (MM_CALL (voice)), path) == 0) {
+            self->priv->voices = g_list_remove (self->priv->voices, voice);
+            g_signal_handlers_disconnect_by_func (
+                voice,
+                G_CALLBACK (on_phone_call),
+                self
+            );
+            g_clear_object (&voice);
             break;
         }
     }
@@ -197,6 +234,7 @@ modem_mm_finalize (GObject *modem_mm)
     ModemMM *self = MODEM_MM (modem_mm);
 
     g_list_free_full (self->priv->modems, g_object_unref);
+    g_list_free_full (self->priv->voices, g_object_unref);
 
     G_OBJECT_CLASS (modem_mm_parent_class)->finalize (modem_mm);
 }
@@ -224,6 +262,7 @@ modem_mm_init (ModemMM *self)
 
     self->priv = modem_mm_get_instance_private (self);
     self->priv->modems = NULL;
+    self->priv->voices = NULL;
     self->priv->connected_timestamp = g_get_real_time ();
 
     self->priv->connection = g_bus_get_sync (
@@ -251,12 +290,14 @@ modem_mm_init (ModemMM *self)
         self->priv->manager,
         "object-added",
         G_CALLBACK(on_modem_added),
-        self);
+        self
+    );
     g_signal_connect(
         self->priv->manager,
         "object-removed",
         G_CALLBACK(on_modem_removed),
-        self);
+        self
+    );
 
     modems = g_dbus_object_manager_get_objects(
         G_DBUS_OBJECT_MANAGER(self->priv->manager)

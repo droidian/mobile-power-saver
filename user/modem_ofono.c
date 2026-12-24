@@ -66,6 +66,15 @@ del_modem (ModemOfono *self,
 }
 
 static void
+on_phone_call (ModemOfonoDevice *device,
+               gpointer          user_data)
+{
+    ModemOfono *self = MODEM_OFONO (user_data);
+
+    g_signal_emit_by_name(self, "phone-call");
+}
+
+static void
 on_modem_ofono_device_ready (ModemOfonoDevice *device,
                              gpointer          user_data)
 {
@@ -73,6 +82,13 @@ on_modem_ofono_device_ready (ModemOfonoDevice *device,
     gboolean powersave = (
         modem_get_powersave (MODEM (self)) & MODEM_POWERSAVE_ENABLED
     ) == MODEM_POWERSAVE_ENABLED;
+
+    g_signal_connect (
+        device,
+        "phone_call",
+        G_CALLBACK (on_phone_call),
+        self
+    );
 
     modem_ofono_device_apply_powersave (device, powersave);
 }

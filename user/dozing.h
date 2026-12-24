@@ -9,6 +9,7 @@
 #include <glib-object.h>
 
 #include "mpris.h"
+#include "bus.h"
 
 #define TYPE_DOZING \
     (dozing_get_type ())

@@ -32,6 +32,7 @@ enum {
 enum
 {
     DEVICE_READY,
+    PHONE_CALL,
     LAST_SIGNAL
 };
 
@@ -261,7 +262,9 @@ on_proxy_signal (GDBusProxy *proxy,
 {
     ModemOfonoDevice *self = MODEM_OFONO_DEVICE (user_data);
 
-    if (g_strcmp0 (signal_name, "PropertyChanged") == 0) {
+    if (g_strcmp0 (signal_name, "CallAdded") == 0) {
+        g_signal_emit_by_name(self, "phone-call");
+    } else if (g_strcmp0 (signal_name, "PropertyChanged") == 0) {
         const char *name;
         g_autoptr (GVariant) value = NULL;
 
@@ -441,6 +444,17 @@ modem_ofono_device_class_init (ModemOfonoDeviceClass *klass)
         G_TYPE_NONE,
         0,
         G_TYPE_NONE
+    );
+    signals[PHONE_CALL] = g_signal_new(
+        "phone-call",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        0,
+        NULL,
+        NULL,
+        NULL,
+        G_TYPE_NONE,
+        0
     );
 
     g_object_class_install_property (

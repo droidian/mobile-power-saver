@@ -16,6 +16,13 @@
 #define MODEM_DBUS_PATH                     "/"
 #define MODEM_MANAGER_DBUS_INTERFACE        "org.modem.Manager"
 
+enum {
+    PHONE_CALL,
+    LAST_SIGNAL
+};
+
+static guint signals[LAST_SIGNAL];
+
 struct _ModemPrivate {
     ModemPowersave modem_powersave;
 };
@@ -63,6 +70,18 @@ modem_class_init (ModemClass *klass)
     object_class = G_OBJECT_CLASS (klass);
     object_class->dispose = modem_dispose;
     object_class->finalize = modem_finalize;
+
+    signals[PHONE_CALL] = g_signal_new(
+        "phone-call",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        0,
+        NULL,
+        NULL,
+        NULL,
+        G_TYPE_NONE,
+        0
+    );
 }
 
 static void

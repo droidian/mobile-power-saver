@@ -8,7 +8,6 @@
 
 #include <gio/gio.h>
 
-#include "bus.h"
 #include "clocks.h"
 #include "config.h"
 #include "dozing.h"
@@ -345,8 +344,8 @@ unfreeze (Dozing *self)
 
 static void
 on_bus_prepare_for_sleep (Bus      *bus,
-                   gint      mode,
-                   gpointer  user_data)
+                          gint      mode,
+                          gpointer  user_data)
 {
     Dozing *self = DOZING (user_data);
 
@@ -369,7 +368,6 @@ on_bus_prepare_for_sleep (Bus      *bus,
             break;
         default:
             g_message("Suspend start");
-            //freeze_services (self);
             /* We need some power to resume */
             bus_powersave_system (
                 self->priv->bus,
@@ -673,3 +671,4 @@ dozing_stop (Dozing  *self)
     g_list_free_full (self->priv->apps, g_free);
     self->priv->apps = NULL;
 }
+
