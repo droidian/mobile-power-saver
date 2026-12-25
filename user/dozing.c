@@ -175,6 +175,10 @@ queue_next_freeze (Dozing *self)
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 
     if (should_suspend) {
+        /* We disable modem powersaving on suspend <-> resume transitions.
+         * Otherwise, this will wakeup device if we move to powersave
+         * just before suspending
+         */
         if (self->priv->mode != DOZING_SUSPEND) {
             powersave_modem (self, FALSE);
         }
