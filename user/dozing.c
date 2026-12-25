@@ -144,33 +144,6 @@ get_sleep (Dozing *self)
 }
 
 static void
-queue_next_freeze (Dozing *self)
-{
-    gboolean should_suspend = !network_manager_has_ap (
-        self->priv->network_manager
-    ) && settings_should_suspend_system (settings_get_default ());
-
-
-    g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
-
-    if (should_suspend) {
-        self->priv->mode = DOZING_SUSPEND;
-        self->priv->timeout_id = g_timeout_add_seconds (
-            get_maintenance (self),
-            (GSourceFunc) suspend_system,
-            self
-        );
-    } else {
-        self->priv->mode = DOZING_IDLE;
-        self->priv->timeout_id = g_timeout_add_seconds (
-            get_maintenance (self),
-            (GSourceFunc) freeze,
-            self
-        );
-    }
-}
-
-static void
 powersave_modem (Dozing   *self,
                  gboolean  enabled)
 {
@@ -189,6 +162,37 @@ powersave_modem (Dozing   *self,
     );
     if (updated && self->priv->radio_power_saving)
         klass->apply_powersave (self->priv->modem);
+}
+
+static void
+queue_next_freeze (Dozing *self)
+{
+    gboolean should_suspend = !network_manager_has_ap (
+        self->priv->network_manager
+    ) && settings_should_suspend_system (settings_get_default ());
+
+
+    g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
+
+    if (should_suspend) {
+        if (self->priv->mode != DOZING_SUSPEND) {
+            powersave_modem (self, FALSE);
+        }
+        self->priv->mode = DOZING_SUSPEND;
+
+        self->priv->timeout_id = g_timeout_add_seconds (
+            get_maintenance (self),
+            (GSourceFunc) suspend_system,
+            self
+        );
+    } else {
+        self->priv->mode = DOZING_IDLE;
+        self->priv->timeout_id = g_timeout_add_seconds (
+            get_maintenance (self),
+            (GSourceFunc) freeze,
+            self
+        );
+    }
 }
 
 static void
