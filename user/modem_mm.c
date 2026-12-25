@@ -204,7 +204,7 @@ on_modem_removed (MMManager *modem_manager,
         }
     }
     GFOREACH (self->priv->voices, voice) {
-        if (g_strcmp0 (mm_call_get_path (MM_CALL (voice)), path) == 0) {
+        if (g_strcmp0 (mm_modem_voice_get_path (voice), path) == 0) {
             self->priv->voices = g_list_remove (self->priv->voices, voice);
             g_signal_handlers_disconnect_by_func (
                 voice,
@@ -326,6 +326,7 @@ modem_mm_new (void)
 
     return modem_mm;
 }
+
 
 
 
