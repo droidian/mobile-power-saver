@@ -46,4 +46,10 @@ typedef enum {
     SYSTEM_SUSPEND_LEAVE
 } SuspendMode;
 
+typedef enum {
+    DOZING_NONE,
+    DOZING_IDLE,
+    DOZING_SUSPEND
+} DozingMode;
+
 #endif
