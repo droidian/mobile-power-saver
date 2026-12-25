@@ -372,6 +372,11 @@ on_bus_prepare_for_sleep (Bus      *bus,
     switch (mode) {
         case SYSTEM_SUSPEND_LEAVE:
             g_message("Suspend finish");
+            bus_powersave_system (
+                self->priv->bus,
+                POWERSAVE_UFS | POWERSAVE_WIFI | POWERSAVE_KERNEL |
+                POWERSAVE_CPU_BIG
+            );
             queue_next_freeze (self);
             bus_boost_system (
                 self->priv->bus,
@@ -380,6 +385,10 @@ on_bus_prepare_for_sleep (Bus      *bus,
             break;
         default:
             g_message("Suspend start");
+            bus_powersave_system (
+                self->priv->bus,
+                POWERSAVE_NONE
+            );
             bus_boost_system (
                 self->priv->bus,
                 TRUE
