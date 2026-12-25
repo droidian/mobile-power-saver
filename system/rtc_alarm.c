@@ -24,13 +24,13 @@ get_timestamp (RtcAlarm *self)
 
     if (fd ==  -1) {
         g_warning ("Could not open %s", RTC_DEVICE);
-        goto close;
+        goto out;
     }
 
     retval = ioctl (fd, RTC_RD_TIME, &rtc_tm);
     if (retval == -1) {
         g_warning ("Could not read RTC time");
-        goto out;
+        goto close;
     }
 
     datetime = g_date_time_new_utc (
@@ -91,11 +91,17 @@ set_rtc (RtcAlarm *self, const gint64 timestamp)
 static void
 rtc_alarm_dispose (GObject *rct_alarm)
 {
+    G_OBJECT_CLASS (rtc_alarm_parent_class)->dispose (rct_alarm);
+}
+
+static void
+rtc_alarm_finalize (GObject *rct_alarm)
+{
     RtcAlarm *self = RTC_ALARM (rct_alarm);
 
     g_free (self->priv);
 
-    G_OBJECT_CLASS (rtc_alarm_parent_class)->dispose (rct_alarm);
+    G_OBJECT_CLASS (rtc_alarm_parent_class)->finalize (rct_alarm);
 }
 
 static void
@@ -105,6 +111,7 @@ rtc_alarm_class_init (RtcAlarmClass *klass)
 
     object_class = G_OBJECT_CLASS (klass);
     object_class->dispose = rtc_alarm_dispose;
+    object_class->finalize = rtc_alarm_finalize;
 }
 
 static void
@@ -155,5 +162,13 @@ rtc_alarm_add (RtcAlarm     *self,
 void
 rtc_alarm_clear (RtcAlarm *self)
 {
-    set_rtc (self, 0);
+    int fd = open (RTC_DEVICE, O_RDONLY);
+
+    if (fd == -1) {
+        g_warning ("Could not open %s: %s", RTC_DEVICE, g_strerror (errno));
+        return;
+    }
+    if (ioctl (fd, RTC_AIE_OFF, 0) == -1)
+        g_warning ("Could not clear alarm: %s", g_strerror (errno));
+    close (fd);
 }
