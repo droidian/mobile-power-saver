@@ -363,7 +363,7 @@ on_bus_prepare_for_sleep (Bus      *bus,
 {
     Dozing *self = DOZING (user_data);
 
-    if (self->priv->mode == DOZING_NONE)
+    if (self->priv->mode != DOZING_SUSPEND)
         return;
 
     switch (mode) {
@@ -377,7 +377,6 @@ on_bus_prepare_for_sleep (Bus      *bus,
             break;
         default:
             g_message("Suspend start");
-            self->priv->mode = DOZING_SUSPEND;
             bus_boost_system (
                 self->priv->bus,
                 TRUE
@@ -433,6 +432,7 @@ on_phone_call (Modem    *modem,
         return;
 
     /* Above code is here only to cancel any suspend */
+    self->priv->mode = DOZING_IDLE
     _dozing_stop (self);
     _dozing_start (self);
 }
