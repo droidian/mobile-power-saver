@@ -170,21 +170,23 @@ queue_next_freeze (Dozing *self)
     gboolean should_suspend = !network_manager_has_ap (
         self->priv->network_manager
     ) && settings_should_suspend_system (settings_get_default ());
-
+    guint mainteance_timeout = get_maintenance (self);
 
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
+
+    g_message ("Next freeze in %d seconds", mainteance_timeout);
 
     if (should_suspend) {
         self->priv->mode = DOZING_SUSPEND;
         self->priv->timeout_id = g_timeout_add_seconds (
-            get_maintenance (self),
+            mainteance_timeout,
             (GSourceFunc) suspend_system,
             self
         );
     } else {
         self->priv->mode = DOZING_IDLE;
         self->priv->timeout_id = g_timeout_add_seconds (
-            get_maintenance (self),
+            mainteance_timeout,
             (GSourceFunc) freeze,
             self
         );
@@ -283,6 +285,7 @@ suspend_system (Dozing *self)
         return FALSE;
     }
 
+    g_message ("Sleeping for %d seconds", sleep_timeout);
     bus_suspend_system (self->priv->bus, sleep_timeout);
 
     return FALSE;
@@ -293,6 +296,7 @@ freeze (Dozing *self)
 {
     gboolean data_used;
     gboolean apps_active = FALSE;
+    guint sleep_timeout = get_sleep (self);
 
     network_manager_modem_stop_monitoring (
         self->priv->network_manager_modem
@@ -321,8 +325,10 @@ freeze (Dozing *self)
     freeze_services (self);
 
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
+
+    g_message ("Freezing for %d seconds", sleep_timeout);
     self->priv->timeout_id = g_timeout_add_seconds (
-        get_sleep (self),
+        sleep_timeout,
         (GSourceFunc) unfreeze,
         self
     );
