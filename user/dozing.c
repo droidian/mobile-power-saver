@@ -176,14 +176,6 @@ queue_next_freeze (Dozing *self)
 
     if (should_suspend) {
         self->priv->mode = DOZING_SUSPEND;
-        /* We disable powersaving on suspend <-> resume transitions */
-        if (self->priv->mode != DOZING_SUSPEND) {
-            powersave_modem (self, FALSE);
-            bus_powersave_system (
-                self->priv->bus,
-                POWERSAVE_NONE
-            );
-        }
         self->priv->timeout_id = g_timeout_add_seconds (
             get_maintenance (self),
             (GSourceFunc) suspend_system,
@@ -370,6 +362,10 @@ on_bus_prepare_for_sleep (Bus      *bus,
         case SYSTEM_SUSPEND_LEAVE:
             g_message("Suspend finish");
             queue_next_freeze (self);
+            bus_powersave_system (
+                self->priv->bus,
+                POWERSAVE_ALL
+            );
             bus_boost_system (
                 self->priv->bus,
                 FALSE
@@ -377,6 +373,10 @@ on_bus_prepare_for_sleep (Bus      *bus,
             break;
         default:
             g_message("Suspend start");
+            bus_powersave_system (
+                self->priv->bus,
+                POWERSAVE_NONE
+            );
             bus_boost_system (
                 self->priv->bus,
                 TRUE
@@ -432,7 +432,7 @@ on_phone_call (Modem    *modem,
         return;
 
     /* Above code is here only to cancel any suspend */
-    self->priv->mode = DOZING_IDLE
+    self->priv->mode = DOZING_IDLE;
     _dozing_stop (self);
     _dozing_start (self);
 }
