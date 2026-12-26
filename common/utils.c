@@ -6,6 +6,7 @@
 #include <stdarg.h>
 #include <glib.h>
 #include <unistd.h>
+#include <time.h>
 
 #include "define.h"
 #include "utils.h"
@@ -231,3 +232,13 @@ bytes_from_mask (guint8 mask)
     );
 }
 
+gint64
+get_boottime (void)
+{
+    struct timespec ts;
+
+    clock_gettime (CLOCK_BOOTTIME, &ts);
+
+    return (gint64) ts.tv_sec * G_TIME_SPAN_SECOND +
+           ts.tv_nsec / 1000;
+}

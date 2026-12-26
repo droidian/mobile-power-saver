@@ -22,3 +22,4 @@ char *get_ufs_path(void);
 guint8 get_little_cpu_mask (void);
 guint8 get_all_cpu_mask (void);
 GVariant *bytes_from_mask (guint8);
+gint64 get_boottime (void);

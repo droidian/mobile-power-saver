@@ -100,7 +100,7 @@ get_inactivity_seconds (Dozing *self)
     if (self->priv->last_active == 0)
         return 0;
 
-    now = g_get_monotonic_time ();
+    now = get_boottime ();
     elapsed = now - self->priv->last_active;
 
     if (elapsed <= 0)
@@ -472,7 +472,7 @@ _dozing_start (Dozing  *self)
 
     g_message ("Start dozing");
 
-    self->priv->last_active = g_get_monotonic_time ();
+    self->priv->last_active = get_boottime ();
 
     self->priv->apps = get_applications();
 
@@ -623,7 +623,7 @@ dozing_init (Dozing *self)
 {
     self->priv = dozing_get_instance_private (self);
 
-    self->priv->last_active = g_get_monotonic_time ();
+    self->priv->last_active = get_boottime ();
 
     self->priv->clocks = CLOCKS (clocks_new ());
     self->priv->network_manager = NETWORK_MANAGER (network_manager_new ());
