@@ -432,10 +432,7 @@ on_phone_call (Modem    *modem,
     if (self->priv->mode == DOZING_NONE)
         return;
 
-    /* Above code is here only to cancel any suspend
-     * GNOME Shell (when resuming from suspend for a call does not
-     * turn screen on
-     */
+    /* Above code is here only to cancel any suspend */
     _dozing_stop (self);
     _dozing_start (self);
 }
