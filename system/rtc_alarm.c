@@ -54,12 +54,17 @@ static gboolean
 set_rtc (RtcAlarm *self, const gint64 timestamp)
 {
     int fd, retval;
+    time_t alarm_time = (time_t) timestamp;
     struct tm tm;
     struct rtc_wkalrm wake = { 0 };
 
-    g_message ("Set RTC alarm at: %ld", timestamp);
+    g_message ("Set RTC alarm at: %" G_GINT64_FORMAT, timestamp);
 
-    gmtime_r((time_t *) &timestamp, &tm);
+    if (gmtime_r (&alarm_time, &tm) == NULL) {
+        g_warning ("Could not convert RTC alarm timestamp");
+        return FALSE;
+    }
+
     wake.time.tm_sec = tm.tm_sec;
     wake.time.tm_min = tm.tm_min;
     wake.time.tm_hour = tm.tm_hour;
@@ -71,7 +76,7 @@ set_rtc (RtcAlarm *self, const gint64 timestamp)
     wake.time.tm_isdst = -1;
     wake.enabled = 1;
 
-    fd = open (RTC_DEVICE, O_RDONLY);
+    fd = open (RTC_DEVICE, O_RDWR);
 
     if (fd ==  -1) {
         g_warning ("Could not open: %s", RTC_DEVICE);
@@ -150,7 +155,8 @@ rtc_alarm_add (RtcAlarm     *self,
 {
     gint64 timestamp = get_timestamp (self);
 
-    set_rtc (self, timestamp + timeout);
+    if (timestamp > 0)
+        set_rtc (self, timestamp + timeout);
 }
 
 /**
