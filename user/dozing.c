@@ -175,6 +175,7 @@ queue_next_freeze (Dozing *self)
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 
     if (should_suspend) {
+        self->priv->mode = DOZING_SUSPEND;
         /* We disable powersaving on suspend <-> resume transitions */
         if (self->priv->mode != DOZING_SUSPEND) {
             powersave_modem (self, FALSE);
@@ -183,8 +184,6 @@ queue_next_freeze (Dozing *self)
                 POWERSAVE_NONE
             );
         }
-        self->priv->mode = DOZING_SUSPEND;
-
         self->priv->timeout_id = g_timeout_add_seconds (
             get_maintenance (self),
             (GSourceFunc) suspend_system,
@@ -275,7 +274,6 @@ suspend_system (Dozing *self)
 
     if (!mpris_can_freeze (self->priv->mpris, NULL)) {
         g_message ("Ignore suspend: active playback");
-        self->priv->mode = DOZING_IDLE;
         freeze (self);
         return FALSE;
     }
@@ -283,14 +281,12 @@ suspend_system (Dozing *self)
     if (next_alarm != 0 &&
             now_timestamp + sleep_timeout >  next_alarm - ALARM_DELAY) {
         g_message ("Ignore suspend: alarm coming");
-        self->priv->mode = DOZING_IDLE;
         freeze (self);
         return FALSE;
     }
 
     if (data_used) {
         g_message ("Active modem: do not suspend");
-        self->priv->mode = DOZING_IDLE;
         freeze (self);
         return FALSE;
     }
@@ -381,6 +377,7 @@ on_bus_prepare_for_sleep (Bus      *bus,
             break;
         default:
             g_message("Suspend start");
+            self->priv->mode = DOZING_SUSPEND;
             bus_boost_system (
                 self->priv->bus,
                 TRUE
