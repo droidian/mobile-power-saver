@@ -175,12 +175,13 @@ queue_next_freeze (Dozing *self)
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 
     if (should_suspend) {
-        /* We disable modem powersaving on suspend <-> resume transitions.
-         * Otherwise, this will wakeup device if we move to powersave
-         * just before suspending
-         */
+        /* We disable powersaving on suspend <-> resume transitions */
         if (self->priv->mode != DOZING_SUSPEND) {
             powersave_modem (self, FALSE);
+            bus_powersave_system (
+                self->priv->bus,
+                POWERSAVE_NONE
+            );
         }
         self->priv->mode = DOZING_SUSPEND;
 
@@ -372,11 +373,6 @@ on_bus_prepare_for_sleep (Bus      *bus,
     switch (mode) {
         case SYSTEM_SUSPEND_LEAVE:
             g_message("Suspend finish");
-            bus_powersave_system (
-                self->priv->bus,
-                POWERSAVE_UFS | POWERSAVE_WIFI | POWERSAVE_KERNEL |
-                POWERSAVE_CPU_BIG
-            );
             queue_next_freeze (self);
             bus_boost_system (
                 self->priv->bus,
@@ -385,10 +381,6 @@ on_bus_prepare_for_sleep (Bus      *bus,
             break;
         default:
             g_message("Suspend start");
-            bus_powersave_system (
-                self->priv->bus,
-                POWERSAVE_NONE
-            );
             bus_boost_system (
                 self->priv->bus,
                 TRUE
