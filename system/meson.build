@@ -12,6 +12,7 @@ mps_sources = [
   'manager.c',
   'rtc_alarm.c',
   'ufs.c',
+  'wakeup.c',
   '../common/services.c',
   '../common/utils.c'
 ]

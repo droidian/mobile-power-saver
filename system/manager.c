@@ -16,6 +16,7 @@
 #include "logind.h"
 #include "manager.h"
 #include "ufs.h"
+#include "wakeup.h"
 
 #ifdef WIFI_ENABLED
 #include "wifi.h"
@@ -34,6 +35,7 @@ struct _ManagerPrivate {
     Logind *logind;
     Services *services;
     Ufs *ufs;
+    Wakeup *wakeup;
 #ifdef WIFI_ENABLED
     WiFi *wifi;
 #endif
@@ -44,7 +46,6 @@ struct _ManagerPrivate {
     GList *suspend_bluetooth_services;
 
     gboolean radio_power_saving;
-    gboolean force_remoteproc_off;
 };
 
 G_DEFINE_TYPE_WITH_CODE (
@@ -151,8 +152,11 @@ on_bus_setting_changed (Bus      *bus,
         g_list_free_full (list, g_free);
     } else if (g_strcmp0 (setting, "radio-power-saving") == 0) {
         self->priv->radio_power_saving = g_variant_get_boolean (inner_value);
-    } else if (g_strcmp0 (setting, "force-remoteproc-off") == 0) {
-        self->priv->force_remoteproc_off = g_variant_get_boolean (inner_value);
+    } else if (g_strcmp0 (setting, "suspend-power-saving") == 0) {
+        wakeup_set_powersave (
+            self->priv->wakeup,
+            g_variant_get_boolean (inner_value)
+        );
     } else if (g_strcmp0 (setting, "dozing") == 0) {
         gboolean dozing = g_variant_get_boolean (inner_value);
 
@@ -209,6 +213,7 @@ manager_dispose (GObject *manager)
     g_clear_object (&self->priv->kernel_settings);
     g_clear_object (&self->priv->logind);
     g_clear_object (&self->priv->ufs);
+    g_clear_object (&self->priv->wakeup);
     g_clear_object (&self->priv->services);
 #ifdef WIFI_ENABLED
     g_clear_object (&self->priv->wifi);
@@ -254,6 +259,7 @@ manager_init (Manager *self)
     self->priv->kernel_settings = KERNEL_SETTINGS (kernel_settings_new ());
     self->priv->logind = LOGIND (logind_new (self->priv->bus));
     self->priv->ufs = UFS (ufs_new ());
+    self->priv->wakeup = WAKEUP (wakeup_new ());
 
     self->priv->services = SERVICES (services_new (G_BUS_TYPE_SYSTEM));
 
@@ -263,7 +269,6 @@ manager_init (Manager *self)
 
     self->priv->screen_off_power_saving = FALSE;
     self->priv->radio_power_saving = FALSE;
-    self->priv->force_remoteproc_off = FALSE;
 
     self->priv->suspend_system_services = NULL;
     self->priv->suspend_bluetooth_services = NULL;
@@ -307,3 +312,4 @@ manager_new (void)
 
     return manager;
 }
+
