@@ -50,12 +50,6 @@
       <description>When screen is turned off, move radio devices to lower data mode.</description>
     </key>
 
-    <key name="force-remoteproc-off" type="b">
-      <default>true</default>
-      <summary>Stop some remoteproc at startup</summary>
-      <description>When enabled, the cdsp remote processor is stopped.</description>
-    </key>
-
     <key name="devfreq-blacklist" type="as">
       <default>[]</default>
       <summary>[MAINTAINER ONLY] Do not set these devfreq devices to powersave</summary>
