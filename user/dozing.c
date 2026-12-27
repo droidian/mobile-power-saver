@@ -624,7 +624,8 @@ void
 dozing_start (Dozing  *self)
 {
     self->priv->mode = DOZING_IDLE;
-    modem_update_powersave (self);
+    if (self->priv->radio_power_saving)
+        modem_update_powersave (self);
     _dozing_start (self);
 }
 
@@ -639,6 +640,7 @@ void
 dozing_stop (Dozing  *self)
 {
     self->priv->mode = DOZING_NONE;
-    modem_update_powersave (self);
+    if (self->priv->radio_power_saving)
+        modem_update_powersave (self);
    _dozing_stop (self);
 }
