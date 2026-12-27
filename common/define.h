@@ -39,7 +39,9 @@ typedef enum {
 typedef enum {
     DOZING_NONE,
     DOZING_IDLE,
-    DOZING_SUSPEND
+    DOZING_SUSPEND,
+    DOZING_DISALLOWED
 } DozingMode;
 
 #endif
+

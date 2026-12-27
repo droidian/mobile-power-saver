@@ -146,6 +146,9 @@ modem_update_powersave (Dozing *self)
     gboolean enabled = self->priv->mode != DOZING_NONE ||
                        self->priv->wifi_connected;
 
+    if (!self->priv->radio_power_saving)
+        return;
+
     if (self->priv->modem == NULL)
         return;
 
@@ -366,20 +369,26 @@ on_setting_changed (Settings   *settings,
 }
 
 static void
-on_phone_call (Modem    *modem,
-               gpointer  user_data)
+on_phone_call_added (Modem    *modem,
+                     gpointer  user_data)
 {
     Dozing *self = DOZING (user_data);
 
-    g_message ("New phone call");
+    g_message ("Phone call started");
 
-    if (self->priv->mode == DOZING_NONE)
-        return;
-
-    /* Above code is here only to cancel any suspend */
-    self->priv->mode = DOZING_IDLE;
+    self->priv->mode = DOZING_DISALLOWED;
     _dozing_stop (self);
-    _dozing_start (self);
+}
+
+static void
+on_phone_call_deleted (Modem    *modem,
+                       gpointer  user_data)
+{
+    Dozing *self = DOZING (user_data);
+
+    g_message ("Phone call finished");
+
+    self->priv->mode = DOZING_NONE;
 }
 
 static void
@@ -584,8 +593,14 @@ dozing_init (Dozing *self)
     if (self->priv->modem != NULL) {
         g_signal_connect (
             self->priv->modem,
-            "phone-call",
-            G_CALLBACK (on_phone_call),
+            "phone-call-added",
+            G_CALLBACK (on_phone_call_added),
+            self
+        );
+        g_signal_connect (
+            self->priv->modem,
+            "phone-call-deleted",
+            G_CALLBACK (on_phone_call_deleted),
             self
         );
     }
@@ -623,9 +638,11 @@ dozing_new (Bus *bus)
 void
 dozing_start (Dozing  *self)
 {
+    if (self->priv->mode == DOZING_DISALLOWED)
+        return;
+
     self->priv->mode = DOZING_IDLE;
-    if (self->priv->radio_power_saving)
-        modem_update_powersave (self);
+    modem_update_powersave (self);
     _dozing_start (self);
 }
 
@@ -639,8 +656,11 @@ dozing_start (Dozing  *self)
 void
 dozing_stop (Dozing  *self)
 {
+    if (self->priv->mode == DOZING_DISALLOWED)
+        return;
+
     self->priv->mode = DOZING_NONE;
-    if (self->priv->radio_power_saving)
-        modem_update_powersave (self);
+    modem_update_powersave (self);
    _dozing_stop (self);
 }
+

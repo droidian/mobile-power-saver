@@ -17,7 +17,8 @@
 #define MODEM_MANAGER_DBUS_INTERFACE        "org.modem.Manager"
 
 enum {
-    PHONE_CALL,
+    PHONE_CALL_ADDED,
+    PHONE_CALL_DELETED,
     LAST_SIGNAL
 };
 
@@ -51,8 +52,19 @@ modem_class_init (ModemClass *klass)
     object_class->dispose = modem_dispose;
     object_class->finalize = modem_finalize;
 
-    signals[PHONE_CALL] = g_signal_new(
-        "phone-call",
+    signals[PHONE_CALL_ADDED] = g_signal_new(
+        "phone-call-added",
+        G_TYPE_FROM_CLASS(klass),
+        G_SIGNAL_RUN_LAST,
+        0,
+        NULL,
+        NULL,
+        NULL,
+        G_TYPE_NONE,
+        0
+    );
+    signals[PHONE_CALL_DELETED] = g_signal_new(
+        "phone-call-deleted",
         G_TYPE_FROM_CLASS(klass),
         G_SIGNAL_RUN_LAST,
         0,

@@ -52,13 +52,23 @@ modem_mm_set_powersave (Modem    *self,
 }
 
 static void
-on_phone_call(MMModemVoice *voice,
+on_phone_call_added(MMModemVoice *voice,
               MMCall       *call,
               gpointer      user_data)
 {
     Modem *self = MODEM(user_data);
 
-    g_signal_emit_by_name(self, "phone-call");
+    g_signal_emit_by_name(self, "phone-call-added");
+}
+
+static void
+on_phone_call_deleted(MMModemVoice *voice,
+              MMCall       *call,
+              gpointer      user_data)
+{
+    Modem *self = MODEM(user_data);
+
+    g_signal_emit_by_name(self, "phone-call-deleted");
 }
 
 static void
@@ -82,7 +92,13 @@ on_modem_added (MMManager *modem_manager,
         g_signal_connect(
             voice,
             "call-added",
-            G_CALLBACK(on_phone_call),
+            G_CALLBACK(on_phone_call_added),
+            self
+        );
+        g_signal_connect(
+            voice,
+            "call-deleted",
+            G_CALLBACK(on_phone_call_deleted),
             self
         );
     }
@@ -112,7 +128,12 @@ on_modem_removed (MMManager *modem_manager,
             self->priv->voices = g_list_remove (self->priv->voices, voice);
             g_signal_handlers_disconnect_by_func (
                 voice,
-                G_CALLBACK (on_phone_call),
+                G_CALLBACK (on_phone_call_added),
+                self
+            );
+            g_signal_handlers_disconnect_by_func (
+                voice,
+                G_CALLBACK (on_phone_call_deleted),
                 self
             );
             g_clear_object (&voice);
