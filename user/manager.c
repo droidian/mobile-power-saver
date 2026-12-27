@@ -150,3 +150,4 @@ manager_new (void)
     return manager;
 }
 
+

@@ -14,11 +14,8 @@
 #include "modem.h"
 #ifdef MM_ENABLED
 #include "modem_mm.h"
-#else
-#include "modem_ofono.h"
 #endif
 #include "network_manager.h"
-#include "network_manager_modem.h"
 #include "settings.h"
 #include "../common/define.h"
 #include "../common/services.h"
@@ -55,7 +52,6 @@ struct _DozingPrivate {
     Mpris *mpris;
     Modem  *modem;
     NetworkManager *network_manager;
-    NetworkManagerModem *network_manager_modem;
     Services *services;
 
     DozingMode mode;
@@ -66,8 +62,7 @@ struct _DozingPrivate {
     guint timeout_id;
 
     gboolean radio_power_saving;
-
-    guint modem_timeout_id;
+    gboolean wifi_connected;
 };
 
 G_DEFINE_TYPE_WITH_CODE (
@@ -144,24 +139,19 @@ get_sleep (Dozing *self)
 }
 
 static void
-powersave_modem (Dozing   *self,
-                 gboolean  enabled)
+modem_update_powersave (Dozing *self)
 {
     ModemClass *klass;
-    gboolean updated;
+    /* Only disable powersaving if not dozing */
+    gboolean enabled = self->priv->mode != DOZING_NONE ||
+                       self->priv->wifi_connected;
 
-    if (!self->priv->radio_power_saving ||
-            /* Here we assume AP set with screen on/dozing off */
-            network_manager_has_ap (self->priv->network_manager))
+    if (self->priv->modem == NULL)
         return;
 
     klass = MODEM_GET_CLASS (self->priv->modem);
 
-    updated = modem_set_powersave (
-        self->priv->modem, enabled, MODEM_POWERSAVE_DOZING
-    );
-    if (updated && self->priv->radio_power_saving)
-        klass->apply_powersave (self->priv->modem);
+    klass->set_powersave (self->priv->modem, enabled);
 }
 
 static void
@@ -207,21 +197,24 @@ freeze_services (Dozing *self)
     services_freeze (self->priv->services, self->priv->suspend_services);
 }
 
-static void
+static gboolean
 freeze_apps (Dozing *self)
 {
     const char *app;
+    gboolean apps_active = FALSE;
 
     if (self->priv->apps != NULL) {
         g_message("Freezing apps");
         GFOREACH (self->priv->apps, app) {
             if (!mpris_can_freeze (self->priv->mpris, app)) {
+                apps_active = TRUE;
                 continue;
             }
             if (settings_can_freeze_app (settings_get_default (), app))
                 write_to_file (app, "1");
         }
     }
+    return apps_active;
 }
 
 static void
@@ -255,16 +248,9 @@ suspend_system (Dozing *self)
     gint64 now_timestamp = g_date_time_to_unix (now_datetime);
     gint64 next_alarm = clocks_get_next_alarm (self->priv->clocks);
     guint sleep_timeout = get_sleep (self);
-    gboolean data_used;
 
     self->priv->timeout_id = 0;
 
-    network_manager_modem_stop_monitoring (
-        self->priv->network_manager_modem
-    );
-    data_used = network_manager_modem_data_used (
-        self->priv->network_manager_modem
-    );
 
     if (!mpris_can_freeze (self->priv->mpris, NULL)) {
         g_message ("Ignore suspend: active playback");
@@ -279,12 +265,6 @@ suspend_system (Dozing *self)
         return FALSE;
     }
 
-    if (data_used) {
-        g_message ("Active modem: do not suspend");
-        freeze (self);
-        return FALSE;
-    }
-
     g_message ("Sleeping for %d seconds", sleep_timeout);
     bus_suspend_system (self->priv->bus, sleep_timeout);
 
@@ -294,18 +274,10 @@ suspend_system (Dozing *self)
 static gboolean
 freeze (Dozing *self)
 {
-    gboolean data_used;
-    gboolean apps_active = FALSE;
+    gboolean apps_active;
     guint sleep_timeout = get_sleep (self);
 
-    network_manager_modem_stop_monitoring (
-        self->priv->network_manager_modem
-    );
-    data_used = network_manager_modem_data_used (
-        self->priv->network_manager_modem
-    );
-
-    freeze_apps (self);
+    apps_active = freeze_apps (self);
 
     if (apps_active) {
         g_message ("Active apps: Keep little cluster active");
@@ -314,12 +286,6 @@ freeze (Dozing *self)
             self->priv->bus,
             POWERSAVE_ALL
         );
-    }
-
-    if (data_used) {
-        g_message ("Active modem: keep data alive");
-    } else {
-        powersave_modem (self, TRUE);
     }
 
     freeze_services (self);
@@ -339,13 +305,7 @@ freeze (Dozing *self)
 static gboolean
 unfreeze (Dozing *self)
 {
-    powersave_modem (self, FALSE);
-
     unfreeze_services (self);
-
-    network_manager_modem_start_monitoring (
-        self->priv->network_manager_modem
-    );
 
     unfreeze_apps (self);
 
@@ -391,24 +351,6 @@ on_bus_prepare_for_sleep (Bus      *bus,
     }
 }
 
-static gboolean
-on_modem_timeout (gpointer user_data)
-{
-    Dozing *self = DOZING (user_data);
-    ModemClass *klass;
-
-    klass = MODEM_GET_CLASS (self->priv->modem);
-
-    self->priv->modem_timeout_id = 0;
-
-    if (self->priv->radio_power_saving)
-        klass->apply_powersave (self->priv->modem);
-    else
-        klass->reset_powersave (self->priv->modem);
-
-    return FALSE;
-}
-
 static void
 on_setting_changed (Settings   *settings,
                     const char *key,
@@ -419,10 +361,7 @@ on_setting_changed (Settings   *settings,
 
     if (g_strcmp0 (key, "radio-power-saving") == 0) {
         self->priv->radio_power_saving = g_variant_get_boolean (value);
-        g_clear_handle_id (&self->priv->modem_timeout_id, g_source_remove);
-        self->priv->modem_timeout_id = g_timeout_add (
-            MODEM_APPLY_DELAY, (GSourceFunc) on_modem_timeout, self
-        );
+        modem_update_powersave (self);
     }
 }
 
@@ -449,20 +388,13 @@ on_connection_type_wifi (NetworkManager *network_manager,
                          gpointer        user_data)
 {
     Dozing *self = DOZING (user_data);
-    ModemClass *klass;
-    gboolean updated;
 
-    if (self->priv->mode == DOZING_SUSPEND)
+    self->priv->wifi_connected = enabled;
+
+    if (!self->priv->radio_power_saving)
         return;
 
-    klass = MODEM_GET_CLASS (self->priv->modem);
-
-    updated = modem_set_powersave (
-        self->priv->modem, enabled, MODEM_POWERSAVE_WIFI
-    );
-
-    if (updated && self->priv->radio_power_saving)
-        klass->apply_powersave (self->priv->modem);
+    modem_update_powersave (self);
 }
 
 static void
@@ -482,8 +414,6 @@ _dozing_start (Dozing  *self)
         self
     );
 
-    network_manager_modem_start_monitoring (self->priv->network_manager_modem);
-
     /* All but little cluster */
     bus_powersave_system (
         self->priv->bus,
@@ -501,13 +431,7 @@ _dozing_stop (Dozing  *self)
 
     self->priv->last_active = 0;
 
-    powersave_modem (self, FALSE);
-
     unfreeze_services (self);
-
-    network_manager_modem_stop_monitoring (
-        self->priv->network_manager_modem
-    );
 
     unfreeze_apps (self);
 
@@ -572,7 +496,8 @@ dozing_dispose (GObject *dozing)
 
     g_clear_object (&self->priv->clocks);
     g_clear_object (&self->priv->network_manager);
-    g_clear_object (&self->priv->modem);
+    if (self->priv->modem != NULL)
+        g_clear_object (&self->priv->modem);
     g_clear_object (&self->priv->mpris);
     g_clear_object (&self->priv->services);
 
@@ -587,7 +512,6 @@ dozing_finalize (GObject *dozing)
     g_list_free_full (self->priv->apps, g_free);
     g_list_free_full (self->priv->suspend_services, g_free);
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
-    g_clear_handle_id (&self->priv->modem_timeout_id, g_source_remove);
 
     G_OBJECT_CLASS (dozing_parent_class)->finalize (dozing);
 }
@@ -627,13 +551,10 @@ dozing_init (Dozing *self)
 
     self->priv->clocks = CLOCKS (clocks_new ());
     self->priv->network_manager = NETWORK_MANAGER (network_manager_new ());
-    self->priv->network_manager_modem = NETWORK_MANAGER_MODEM (
-        network_manager_modem_new ()
-    );
 #ifdef MM_ENABLED
     self->priv->modem = MODEM (modem_mm_new ());
 #else
-    self->priv->modem = MODEM (modem_ofono_new ());
+    self->priv->modem = NULL;
 #endif
     self->priv->mpris = MPRIS (mpris_new ());
     self->priv->services = SERVICES (services_new (G_BUS_TYPE_SESSION));
@@ -645,11 +566,10 @@ dozing_init (Dozing *self)
     self->priv->radio_power_saving = settings_get_radio_powersaving (
         settings_get_default()
     );
+    self->priv->wifi_connected = FALSE;
     self->priv->mode = DOZING_NONE;
 
     self->priv->timeout_id = 0;
-    self->priv->modem_timeout_id = 0;
-
 
     g_signal_connect (
         settings_get_default (),
@@ -665,13 +585,14 @@ dozing_init (Dozing *self)
         self
     );
 
-    g_signal_connect (
-        self->priv->modem,
-        "phone-call",
-        G_CALLBACK (on_phone_call),
-        self
-    );
-
+    if (self->priv->modem != NULL) {
+        g_signal_connect (
+            self->priv->modem,
+            "phone-call",
+            G_CALLBACK (on_phone_call),
+            self
+        );
+    }
 
     network_manager_check_wifi (self->priv->network_manager);
 }
@@ -707,6 +628,7 @@ void
 dozing_start (Dozing  *self)
 {
     self->priv->mode = DOZING_IDLE;
+    modem_update_powersave (self);
     _dozing_start (self);
 }
 
@@ -721,5 +643,6 @@ void
 dozing_stop (Dozing  *self)
 {
     self->priv->mode = DOZING_NONE;
+    modem_update_powersave (self);
    _dozing_stop (self);
 }
