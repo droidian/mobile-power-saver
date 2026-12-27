@@ -42,9 +42,6 @@ Inactivity	Sleep	Maintenance
 #define DOZING_INITIAL_RAMPUP_TIME     3600   // 1 hour
 #define DOZING_FINAL_RAMPUP_TIME       10800  // 3 hours
 
-#define MODEM_APPLY_DELAY 500
-#define ALARM_DELAY 60
-
 struct _DozingPrivate {
     GList *apps;
     Bus *bus;
@@ -63,6 +60,7 @@ struct _DozingPrivate {
 
     gboolean radio_power_saving;
     gboolean wifi_connected;
+    gboolean modem_power_saved;
 };
 
 G_DEFINE_TYPE_WITH_CODE (
@@ -142,11 +140,17 @@ static void
 modem_update_powersave (Dozing *self)
 {
     ModemClass *klass;
-    /* Only disable powersaving if not dozing */
-    gboolean enabled = self->priv->mode != DOZING_NONE ||
+    /* Only enable powersaving if idle or connected to wifi */
+    gboolean enabled = self->priv->mode == DOZING_IDLE ||
                        self->priv->wifi_connected;
 
     if (!self->priv->radio_power_saving)
+        return;
+
+    if (self->priv->modem_power_saved == enabled)
+        return;
+
+    if (self->priv->mode == DOZING_DISALLOWED)
         return;
 
     if (self->priv->modem == NULL)
@@ -154,15 +158,23 @@ modem_update_powersave (Dozing *self)
 
     klass = MODEM_GET_CLASS (self->priv->modem);
 
+    self->priv->modem_power_saved = enabled;
     klass->set_powersave (self->priv->modem, enabled);
 }
 
 static void
 queue_next_freeze (Dozing *self)
 {
+    g_autoptr(GDateTime) now_datetime = g_date_time_new_now_utc ();
+    gint64 now_timestamp = g_date_time_to_unix (now_datetime);
+    gint64 next_alarm = clocks_get_next_alarm (self->priv->clocks);
+    gboolean has_alarm = next_alarm != 0 &&
+            now_timestamp + DOZING_MAX_SLEEP >  next_alarm - 60;
     gboolean should_suspend = !network_manager_has_ap (
         self->priv->network_manager
-    ) && settings_should_suspend_system (settings_get_default ());
+    ) && mpris_can_freeze (self->priv->mpris, NULL)
+      && !has_alarm
+      && settings_should_suspend_system (settings_get_default ());
     guint mainteance_timeout = get_maintenance (self);
 
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
@@ -184,6 +196,7 @@ queue_next_freeze (Dozing *self)
             self
         );
     }
+    modem_update_powersave (self);
 }
 
 static void
@@ -247,26 +260,9 @@ unfreeze_services (Dozing *self)
 static gboolean
 suspend_system (Dozing *self)
 {
-    g_autoptr(GDateTime) now_datetime = g_date_time_new_now_utc ();
-    gint64 now_timestamp = g_date_time_to_unix (now_datetime);
-    gint64 next_alarm = clocks_get_next_alarm (self->priv->clocks);
     guint sleep_timeout = get_sleep (self);
 
     self->priv->timeout_id = 0;
-
-
-    if (!mpris_can_freeze (self->priv->mpris, NULL)) {
-        g_message ("Ignore suspend: active playback");
-        freeze (self);
-        return FALSE;
-    }
-
-    if (next_alarm != 0 &&
-            now_timestamp + sleep_timeout >  next_alarm - ALARM_DELAY) {
-        g_message ("Ignore suspend: alarm coming");
-        freeze (self);
-        return FALSE;
-    }
 
     g_message ("Sleeping for %d seconds", sleep_timeout);
     bus_suspend_system (self->priv->bus, sleep_timeout);
@@ -400,9 +396,6 @@ on_connection_type_wifi (NetworkManager *network_manager,
 
     self->priv->wifi_connected = enabled;
 
-    if (!self->priv->radio_power_saving)
-        return;
-
     modem_update_powersave (self);
 }
 
@@ -427,6 +420,8 @@ _dozing_start (Dozing  *self)
         POWERSAVE_CPU_BIG | POWERSAVE_DEVICES | POWERSAVE_WIFI |
         POWERSAVE_KERNEL | POWERSAVE_UFS
     );
+
+    modem_update_powersave (self);
 }
 
 static void
@@ -444,6 +439,8 @@ _dozing_stop (Dozing  *self)
         self->priv->bus,
         POWERSAVE_NONE
     );
+
+    modem_update_powersave (self);
 
     g_list_free_full (self->priv->apps, g_free);
     self->priv->apps = NULL;
@@ -572,6 +569,7 @@ dozing_init (Dozing *self)
         settings_get_default()
     );
     self->priv->wifi_connected = FALSE;
+    self->priv->modem_power_saved = FALSE;
     self->priv->mode = DOZING_NONE;
 
     self->priv->timeout_id = 0;
@@ -642,7 +640,6 @@ dozing_start (Dozing  *self)
         return;
 
     self->priv->mode = DOZING_IDLE;
-    modem_update_powersave (self);
     _dozing_start (self);
 }
 
@@ -660,7 +657,6 @@ dozing_stop (Dozing  *self)
         return;
 
     self->priv->mode = DOZING_NONE;
-    modem_update_powersave (self);
    _dozing_stop (self);
 }
 
