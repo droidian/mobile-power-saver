@@ -326,7 +326,7 @@ on_bus_prepare_for_sleep (Bus      *bus,
 
     switch (mode) {
         case SYSTEM_SUSPEND_LEAVE:
-            g_message("Suspend finish");
+            g_message("Resuming");
             queue_next_freeze (self);
             bus_powersave_system (
                 self->priv->bus,
@@ -338,7 +338,7 @@ on_bus_prepare_for_sleep (Bus      *bus,
             );
             break;
         default:
-            g_message("Suspend start");
+            g_message("Suspending");
             bus_powersave_system (
                 self->priv->bus,
                 POWERSAVE_NONE
@@ -402,8 +402,6 @@ _dozing_start (Dozing  *self)
 {
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 
-    g_message ("Start dozing");
-
     self->priv->last_active = get_boottime ();
 
     self->priv->apps = get_applications();
@@ -426,8 +424,6 @@ static void
 _dozing_stop (Dozing  *self)
 {
     g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
-
-    g_message ("Stop dozing");
 
     self->priv->last_active = 0;
 

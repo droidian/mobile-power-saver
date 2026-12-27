@@ -397,11 +397,12 @@ bluetooth_set_powersave (Bluetooth *self,
                    can_powersave (self) &&
                    g_list_length (self->priv->connected) == 0;
 
-    g_message ("Set Bluetooth powersave: %i", do_powersave);
+    g_message ("Bluetooth powersaving: %i", do_powersave);
     if (do_powersave) {
         set_powersave (self, TRUE);
     } else {
         set_powersave (self, FALSE);
     }
 }
+
 

@@ -64,11 +64,11 @@ on_bus_powersave_system (Bus      *bus,
 
     if (self->priv->screen_off_power_saving) {
         if ((mode & POWERSAVE_ALL) == POWERSAVE_ALL) {
-            g_message ("Enabling hard powersaving");
+            g_message ("System powersaving: full");
         } else if (mode == POWERSAVE_NONE) {
-            g_message ("Disabling powersaving");
+            g_message ("System powersaving: none");
         } else {
-            g_message ("Enabling soft powersaving");
+            g_message ("System powersaving: medium");
         }
 
         devfreq_set_powersave (
