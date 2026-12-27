@@ -21,7 +21,7 @@ An override file is a simple text file specifying new values for the schema keys
 <key-name>=<value>
 ```
 
-For example, an override to disable specific services from being suspended:
+For example, an override to suspend pulseaudio:
 ```ini
 [org.adishatz.Mps]
 suspend-user-services=['pulseaudio.service']
