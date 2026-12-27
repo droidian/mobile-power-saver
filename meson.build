@@ -115,3 +115,7 @@ add_project_arguments(project_c_args, language: 'c')
 subdir('system')
 subdir('user')
 subdir('data')
+
+uuid = 'mobile-power-saver@adishatz.org'
+extension_dir = get_option('datadir') / 'gnome-shell' / 'extensions' / uuid
+subdir('extension')
