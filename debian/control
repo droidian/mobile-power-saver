@@ -16,15 +16,10 @@ Homepage: https://gitlab.gnome.org/gnumdk/mobile-power-saver
 
 Package: mobile-power-saver
 Architecture: any
-Conflicts: mobile-power-saver-droidian-miatoll,mobile-power-saver-gnome
-Replaces: mobile-power-saver-droidian-miatoll,mobile-power-saver-gnome
+Conflicts: mobile-power-saver-droidian-miatoll,mobile-power-saver-gnome,mobile-power-saver-droidian-phosh
+Replaces: mobile-power-saver-droidian-miatoll,mobile-power-saver-gnome,mobile-power-saver-droidian-phosh
 Depends:
  dbus,
  ${shlibs:Depends},
  ${misc:Depends},
 Description: Mobile Power Saver enable hard power saving when screen is off.
-
-Package: mobile-power-saver-droidian-phosh
-Architecture: any
-Depends: mobile-power-saver
-Description: Mobile Power Saver configuration for Droidian/Phosh
