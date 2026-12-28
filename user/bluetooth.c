@@ -19,6 +19,13 @@
 #define BLUEZ_DBUS_ADAPTER_INTERFACE  "org.bluez.Adapter1"
 #define BLUEZ_DBUS_DEVICE_INTERFACE   "org.bluez.Device1"
 
+#define POWERSAVE_TIMEOUT 20
+
+typedef struct {
+    gboolean enabled;
+    Bluetooth *self;
+} TimeoutData;
+
 struct _BluetoothPrivate {
     Services *services;
 
@@ -27,6 +34,8 @@ struct _BluetoothPrivate {
 
     GList *connections;
     GList *connected;
+
+    guint timeout_id;
 
     gboolean powered;
     gboolean powersaving;
@@ -113,6 +122,27 @@ can_powersave (Bluetooth *self)
     return can_powersave;
 }
 
+static gboolean
+delayed_set_powersave (gpointer user_data)
+{
+    TimeoutData *data = user_data;
+    Bluetooth *self = data->self;
+    gboolean enabled = data->enabled;
+
+    gboolean powersave = enabled &&
+        can_powersave (self) &&
+        g_list_length (self->priv->connected) == 0;
+
+    self->priv->timeout_id = 0;
+
+    g_message ("Bluetooth powersaving: %i", powersave);
+    set_powersave (self, powersave);
+
+    g_free(data);
+
+    return FALSE;
+}
+
 static void
 check_existing_connections (Bluetooth *self)
 {
@@ -175,6 +205,8 @@ on_bluez_object_added (GDBusObjectManager *object_manager,
     self->priv->connections = g_list_append (
         self->priv->connections, g_steal_pointer (&proxy)
     );
+
+    g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 }
 
 static void
@@ -382,27 +414,26 @@ bluetooth_new (void)
  * Set bluetooth devices to powersave
  *
  * @param #Bluetooth
- * @param powersave: True to enable powersave
+ * @param enabled: True to enable powersave
  */
 void
 bluetooth_set_powersave (Bluetooth *self,
-                         gboolean   powersave)
+                         gboolean   enabled)
 {
-    gboolean do_powersave;
+    TimeoutData *data = NULL;
 
     if (!self->priv->powered)
         return;
 
-    do_powersave = powersave &&
-                   can_powersave (self) &&
-                   g_list_length (self->priv->connected) == 0;
+    g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 
-    g_message ("Bluetooth powersaving: %i", do_powersave);
-    if (do_powersave) {
-        set_powersave (self, TRUE);
-    } else {
-        set_powersave (self, FALSE);
-    }
+    data = g_new(TimeoutData, 1);
+    data->enabled = TRUE;
+    data->self = self;
+
+    self->priv->timeout_id = g_timeout_add_seconds (
+        POWERSAVE_TIMEOUT,
+        (GSourceFunc) delayed_set_powersave,
+        data
+    );
 }
-
-
