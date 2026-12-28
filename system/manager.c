@@ -15,6 +15,8 @@
 #include "kernel_settings.h"
 #include "logind.h"
 #include "manager.h"
+#include "ufs.h"
+#include "wakeup.h"
 
 #ifdef WIFI_ENABLED
 #include "wifi.h"
@@ -25,11 +27,15 @@
 #include "../common/utils.h"
 
 struct _ManagerPrivate {
+    Bus *bus;
     Cpufreq *cpufreq;
     Cpuset  *cpuset;
     Devfreq *devfreq;
     KernelSettings *kernel_settings;
+    Logind *logind;
     Services *services;
+    Ufs *ufs;
+    Wakeup *wakeup;
 #ifdef WIFI_ENABLED
     WiFi *wifi;
 #endif
@@ -50,25 +56,64 @@ G_DEFINE_TYPE_WITH_CODE (
 )
 
 static void
-on_screen_state_changed (Logind logind,
-                         gboolean screen_on,
-                         gpointer user_data)
+on_bus_powersave_system (Bus      *bus,
+                         gint      mode,
+                         gpointer  user_data)
 {
     Manager *self = MANAGER (user_data);
 
     if (self->priv->screen_off_power_saving) {
-        bus_screen_state_changed (bus_get_default (), screen_on);
+        if ((mode & POWERSAVE_ALL) == POWERSAVE_ALL) {
+            g_message ("System powersaving: full");
+        } else if (mode == POWERSAVE_NONE) {
+            g_message ("System powersaving: none");
+        } else {
+            g_message ("System powersaving: medium");
+        }
 
-        devfreq_set_powersave (self->priv->devfreq, !screen_on);
-        kernel_settings_set_powersave (self->priv->kernel_settings, !screen_on);
+        devfreq_set_powersave (
+            self->priv->devfreq,
+            (mode & POWERSAVE_DEVICES) == POWERSAVE_DEVICES
+        );
+
+        kernel_settings_set_powersave (
+            self->priv->kernel_settings,
+            (mode & POWERSAVE_KERNEL) == POWERSAVE_KERNEL
+        );
 
 #ifdef WIFI_ENABLED
-        if (self->priv->radio_power_saving)
-            wifi_set_powersave (self->priv->wifi, !screen_on);
+        if (self->priv->radio_power_saving) {
+            wifi_set_powersave (
+                self->priv->wifi,
+                (mode & POWERSAVE_WIFI) == POWERSAVE_WIFI
+            );
+        }
 #endif
-        cpufreq_set_powersave (self->priv->cpufreq, !screen_on, screen_on);
-        cpuset_set_powersave (self->priv->cpuset, !screen_on);
+        cpufreq_set_powersave (
+            self->priv->cpufreq,
+            (mode & POWERSAVE_CPU_BIG) == POWERSAVE_CPU_BIG,
+            (mode & POWERSAVE_CPU_LITTLE) == POWERSAVE_CPU_LITTLE
+        );
+        cpuset_set_powersave (
+            self->priv->cpuset,
+            (mode & POWERSAVE_CPU_BIG) == POWERSAVE_CPU_BIG
+        );
+
+        ufs_set_powersave (
+            self->priv->ufs,
+            (mode & POWERSAVE_UFS) == POWERSAVE_UFS
+        );
     }
+}
+
+static void
+on_bus_boost_system (Bus      *bus,
+                     gboolean  enabled,
+                     gpointer  user_data)
+{
+    Manager *self = MANAGER (user_data);
+
+    cpufreq_set_boost (self->priv->cpufreq, enabled);
 }
 
 static void
@@ -86,7 +131,7 @@ on_bus_setting_changed (Bus      *bus,
         self->priv->screen_off_power_saving = g_variant_get_boolean (inner_value);
 
         if (!self->priv->screen_off_power_saving) {
-            cpufreq_set_powersave (self->priv->cpufreq, FALSE, TRUE);
+            cpufreq_set_powersave (self->priv->cpufreq, FALSE, FALSE);
             devfreq_set_powersave (self->priv->devfreq, FALSE);
         }
     } else if (g_strcmp0 (setting, "suspend-system-services") == 0) {
@@ -105,12 +150,13 @@ on_bus_setting_changed (Bus      *bus,
         }
 
         g_list_free_full (list, g_free);
-    } else if (g_strcmp0 (setting, "little-cluster-powersave") == 0) {
-        gboolean enabled = g_variant_get_boolean (inner_value);
-
-        cpufreq_set_powersave (self->priv->cpufreq, enabled, TRUE);
     } else if (g_strcmp0 (setting, "radio-power-saving") == 0) {
         self->priv->radio_power_saving = g_variant_get_boolean (inner_value);
+    } else if (g_strcmp0 (setting, "suspend-power-saving") == 0) {
+        wakeup_set_powersave (
+            self->priv->wakeup,
+            g_variant_get_boolean (inner_value)
+        );
     } else if (g_strcmp0 (setting, "dozing") == 0) {
         gboolean dozing = g_variant_get_boolean (inner_value);
 
@@ -125,27 +171,6 @@ on_bus_setting_changed (Bus      *bus,
                 self->priv->suspend_system_services
             );
         }
-    } else if (g_strcmp0 (setting, "suspend-system-bluetooth-services") == 0) {
-        g_list_free_full (
-            self->priv->suspend_bluetooth_services, g_free
-        );
-        self->priv->suspend_bluetooth_services = get_list_from_variant (
-            inner_value
-        );
-    } else if (g_strcmp0 (setting, "suspend-bluetooth-services") == 0) {
-        gboolean suspend_bluetooth = g_variant_get_boolean (inner_value);
-
-        if (suspend_bluetooth) {
-            services_freeze (
-                self->priv->services,
-                self->priv->suspend_bluetooth_services
-            );
-        } else {
-            services_unfreeze (
-                self->priv->services,
-                self->priv->suspend_bluetooth_services
-            );
-        }
     }
 }
 
@@ -154,9 +179,15 @@ manager_dispose (GObject *manager)
 {
     Manager *self = MANAGER (manager);
 
-    on_screen_state_changed (
-        *logind_get_default (),
-        TRUE,
+    on_bus_powersave_system (
+        self->priv->bus,
+        POWERSAVE_NONE,
+        manager
+    );
+
+    on_bus_boost_system (
+        self->priv->bus,
+        FALSE,
         manager
     );
 
@@ -173,13 +204,16 @@ manager_dispose (GObject *manager)
         self->priv->cpuset,
         FALSE
     );
-
+#ifdef WIFI_ENABLED
     wifi_set_powersave (self->priv->wifi, FALSE);
-
+#endif
     g_clear_object (&self->priv->cpufreq);
     g_clear_object (&self->priv->cpuset);
     g_clear_object (&self->priv->devfreq);
     g_clear_object (&self->priv->kernel_settings);
+    g_clear_object (&self->priv->logind);
+    g_clear_object (&self->priv->ufs);
+    g_clear_object (&self->priv->wakeup);
     g_clear_object (&self->priv->services);
 #ifdef WIFI_ENABLED
     g_clear_object (&self->priv->wifi);
@@ -218,10 +252,14 @@ manager_init (Manager *self)
 {
     self->priv = manager_get_instance_private (self);
 
+    self->priv->bus = BUS (bus_new ());
     self->priv->cpufreq = CPUFREQ (cpufreq_new ());
     self->priv->cpuset = CPUSET (cpuset_new ());
     self->priv->devfreq = DEVFREQ (devfreq_new ());
     self->priv->kernel_settings = KERNEL_SETTINGS (kernel_settings_new ());
+    self->priv->logind = LOGIND (logind_new (self->priv->bus));
+    self->priv->ufs = UFS (ufs_new ());
+    self->priv->wakeup = WAKEUP (wakeup_new ());
 
     self->priv->services = SERVICES (services_new (G_BUS_TYPE_SYSTEM));
 
@@ -236,16 +274,23 @@ manager_init (Manager *self)
     self->priv->suspend_bluetooth_services = NULL;
 
     g_signal_connect (
-        logind_get_default (),
-        "screen-state-changed",
-        G_CALLBACK (on_screen_state_changed),
+        self->priv->bus,
+        "setting-changed",
+        G_CALLBACK (on_bus_setting_changed),
         self
     );
 
     g_signal_connect (
-        bus_get_default (),
-        "bus-setting-changed",
-        G_CALLBACK (on_bus_setting_changed),
+        self->priv->bus,
+        "powersave-system",
+        G_CALLBACK (on_bus_powersave_system),
+        self
+    );
+
+    g_signal_connect (
+        self->priv->bus,
+        "boost-system",
+        G_CALLBACK (on_bus_boost_system),
         self
     );
 }
@@ -267,3 +312,4 @@ manager_new (void)
 
     return manager;
 }
+

@@ -70,7 +70,7 @@ static int get_wifi_interface (struct nl_msg *msg,
     );
 
     if (tb_msg[NL80211_ATTR_IFNAME]) {
-        char *ifname = nla_get_string(tb_msg[NL80211_ATTR_IFNAME]);
+        const char *ifname = nla_get_string(tb_msg[NL80211_ATTR_IFNAME]);
         if (g_str_has_prefix (ifname, "wl"))
             self->priv->ifindex = if_nametoindex (ifname);
     }
@@ -132,7 +132,7 @@ get_dbus_path (GDBusProxy *proxy) {
     g_autoptr(GVariant) value = NULL;
     g_autoptr(GVariant) inner_value = NULL;
     g_autoptr (GVariantIter) iter = NULL;
-    const gchar *path;
+    const char *path;
 
     value = g_dbus_proxy_call_sync(
         proxy,
@@ -287,7 +287,8 @@ wifi_set_powersave (WiFi     *self,
         if (error != NULL) {
             g_warning ("Can't set wpa scan interval: %s", error->message);
         } else {
-            g_dbus_proxy_call_sync (
+            g_autoptr (GVariant) value = NULL;
+            value = g_dbus_proxy_call_sync (
                 iface_proxy,
                 "Set",
                 g_variant_new (

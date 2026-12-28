@@ -1,0 +1,6 @@
+{
+  "uuid": "@uuid@",
+  "name": "Mobile Power Saver",
+  "description": "Enable suspend support in mobile-power-saver",
+  "shell-version": ["48", "49", "50", "51"]
+}

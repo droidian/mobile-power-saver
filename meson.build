@@ -1,5 +1,5 @@
 project('mps', 'c',
-          version: '0.9.10',
+          version: '0.9.11',
     meson_version: '>= 0.60.0',
   default_options: [ 'warning_level=2', 'werror=false', 'c_std=gnu11', ],
 )
@@ -18,11 +18,11 @@ dbus_service_dir = join_paths(data_dir, 'dbus-1/system-services')
 systemd_system_dir = join_paths(get_option('prefix'), 'lib/systemd/system')
 systemd_user_dir = join_paths(get_option('prefix'), 'lib/systemd/user')
 bin_dir = join_paths(get_option('prefix'), get_option('bindir'))
-sbin_dir = join_paths(get_option('prefix'), get_option('sbindir'))
-
+libexec_dir = join_paths(get_option('prefix'), 'libexec')
 
 wifi_enabled = get_option('wifi')
 mm_enabled = get_option('mm')
+shell_enabled = get_option('shell')
 
 config_h = configuration_data()
 config_h.set('APP_ID', '"org.adishatz.Mps"')
@@ -30,7 +30,7 @@ config_h.set_quoted('PACKAGE_VERSION', meson.project_version())
 config_h.set('MPS_RESOURCES', '"' + mps_resource + '"')
 config_h.set('DEVICES_JSON', '"' + devices_json + '"')
 config_h.set('BIN_DIR', bin_dir)
-config_h.set('SBIN_DIR', sbin_dir)
+config_h.set('LIBEXEC_DIR', libexec_dir)
 config_h.set_quoted('GETTEXT_PACKAGE', 'mps')
 config_h.set_quoted('LOCALEDIR', localedir)
 
@@ -116,3 +116,9 @@ add_project_arguments(project_c_args, language: 'c')
 subdir('system')
 subdir('user')
 subdir('data')
+
+if shell_enabled
+uuid = 'mobile-power-saver@adishatz.org'
+extension_dir = get_option('datadir') / 'gnome-shell' / 'extensions' / uuid
+subdir('extension')
+endif

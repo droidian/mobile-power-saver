@@ -8,6 +8,8 @@
 #include <glib.h>
 #include <glib-object.h>
 
+#include "../common/define.h"
+
 #define TYPE_BUS (bus_get_type ())
 
 #define BUS(obj) \
@@ -41,12 +43,17 @@ struct _BusClass {
     GObjectClass parent_class;
 };
 
-GType       bus_get_type       (void) G_GNUC_CONST;
-Bus        *bus_get_default    (void);
-GObject*    bus_new            (void);
-void        bus_set_value      (Bus        *self,
-                                const char *key,
-                                GVariant   *value);
+GType       bus_get_type           (void) G_GNUC_CONST;
+GObject*    bus_new                (void);
+void        bus_suspend_system     (Bus *self,
+                                    gint duration);
+void        bus_powersave_system   (Bus           *self,
+                                    PowerSaveMode  mode);
+void        bus_boost_system       (Bus      *self,
+                                    gboolean  enabled);
+void        bus_set_value          (Bus        *self,
+                                    const char *key,
+                                    GVariant   *value);
 
 G_END_DECLS
 

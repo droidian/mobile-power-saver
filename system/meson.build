@@ -10,6 +10,9 @@ mps_sources = [
   'logind.c',
   'main.c',
   'manager.c',
+  'rtc_alarm.c',
+  'ufs.c',
+  'wakeup.c',
   '../common/services.c',
   '../common/utils.c'
 ]
@@ -27,6 +30,6 @@ endif
 
 executable('mobile-power-saver', mps_sources,
   dependencies: mps_deps,
-  install_dir: sbin_dir,
+  install_dir: libexec_dir,
   install: true,
 )

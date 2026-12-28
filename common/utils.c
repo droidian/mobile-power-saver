@@ -6,6 +6,7 @@
 #include <stdarg.h>
 #include <glib.h>
 #include <unistd.h>
+#include <time.h>
 
 #include "define.h"
 #include "utils.h"
@@ -100,7 +101,7 @@ get_cgroup_slices (const char *path)
 }
 
 GList*
-get_irqs (void)
+get_affinities (void)
 {
     g_autoptr (GDir) proc_dir = NULL;
     g_autofree char *all_cpu_mask = g_strdup_printf ("%x", get_all_cpu_mask ());
@@ -139,6 +140,28 @@ get_irqs (void)
     return irqs;
 }
 
+char*
+get_ufs_path(void)
+{
+    g_autoptr (GDir) soc_dir = NULL;
+    const char *dir;
+
+    soc_dir = g_dir_open (SOC_DIR, 0, NULL);
+    if (soc_dir == NULL) {
+        g_warning ("Can't find soc sysfs directory: %s", SOC_DIR);
+        return NULL;
+    }
+
+    while ((dir = g_dir_read_name (soc_dir)) != NULL) {
+        if (g_str_has_suffix (dir, "ufshc")) {
+            return g_build_filename (
+                SOC_DIR, dir, NULL
+            );
+        }
+    }
+    return NULL;
+}
+
 GList*
 get_list_from_variant (GVariant *value)
 {
@@ -171,7 +194,7 @@ get_little_cpu_mask (void)
     }
 
     cpus = g_strsplit (g_strstrip (contents), " ", -1);
-    for (gint i = 0; cpus[i]; i++)
+    for (guint i = 0; cpus[i]; i++)
         mask |= 1u << g_ascii_strtoull (cpus[i], NULL, 10);
 
     return mask;
@@ -207,4 +230,15 @@ bytes_from_mask (guint8 mask)
     return g_variant_new_fixed_array (
         G_VARIANT_TYPE_BYTE, &mask, 1, sizeof (guint8)
     );
+}
+
+gint64
+get_boottime (void)
+{
+    struct timespec ts;
+
+    clock_gettime (CLOCK_BOOTTIME, &ts);
+
+    return (gint64) ts.tv_sec * G_TIME_SPAN_SECOND +
+           ts.tv_nsec / 1000;
 }

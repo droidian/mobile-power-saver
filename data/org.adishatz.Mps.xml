@@ -18,29 +18,39 @@
       </method>
 
     <!--
-        StopDozing:
+        SuspendSystem:
 
-        Ask Mps to stop dozing for a short period (less than 30 seconds)
+        Ask Mps to suspend system
       -->
-      <method name='StopDozing'>
+      <method name='SuspendSystem'>
+        <arg direction='in' name='duration' type='i'/>
       </method>
 
       <!--
-        ScreenStateChanged:
+        PowersaveSystem:
 
-        Signal emitted when screen state changed.
+        Move system to power saving mode
       -->
-      <signal name='ScreenStateChanged'>
-        <arg type='b' name='enabled'/>
-      </signal>
+      <method name='PowersaveSystem'>
+        <arg direction='in' name='mode' type='i'/>
+      </method>
+
+      <!--
+        BoostSystem:
+
+        Boost system (CPU, ...)
+      -->
+      <method name='BoostSystem'>
+        <arg direction='in' name='enabled' type='b'/>
+      </method>
 
     <!--
-        StopDozing:
+        PrepareForSleep:
 
-        Signal emitted when StopDozing method has been called.
+        Signal emitted when device is entering/leaving suspend
       -->
-      <signal name='StopDozing'>
+      <signal name='PrepareForSleep'>
+        <arg type='i' name='mode'/>
       </signal>
-
    </interface>
 </node>

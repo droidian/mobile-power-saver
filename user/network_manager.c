@@ -94,7 +94,7 @@ add_device (NetworkManager *self,
 
     if (error != NULL) {
         g_warning (
-            "Can't read DeviceType: %s",
+            "Can't read device type: %s",
             error->message
         );
         return;
@@ -269,12 +269,12 @@ on_network_manager_proxy_properties (GDBusProxy  *proxy,
     while (g_variant_iter_next (&i, "{&sv}", &property, &value)) {
         if (g_strcmp0 (property, "PrimaryConnectionType") == 0) {
             set_connection_type (self, value);
-        } else if (g_strcmp0 (property, "ActiveAccessPoint") == 0) {
-            const char *object_path = NULL;
+        } else if (g_strcmp0 (property, "Mode") == 0) {
+            guint mode;
 
-            g_variant_get (value, "&o", &object_path);
+            g_variant_get (value, "u", &mode);
 
-            self->priv->access_point = g_strcmp0 (object_path, "/") != 0;
+            self->priv->access_point = mode == 3;
             g_debug ("Access point: %d", self->priv->access_point);
         }
         g_variant_unref (value);
@@ -296,7 +296,7 @@ network_manager_finalize (GObject *network_manager)
 {
     NetworkManager *self = NETWORK_MANAGER (network_manager);
 
-    g_list_free (self->priv->devices);
+    g_list_free_full (self->priv->devices, g_object_unref);
 
     G_OBJECT_CLASS (network_manager_parent_class)->finalize (network_manager);
 }

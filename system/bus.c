@@ -6,27 +6,28 @@
 
 #include "bus.h"
 #include "config.h"
-#include "../common/define.h"
 #include "../common/utils.h"
 
-#define ADISHATZ_DBUS_NAME "org.adishatz.Mps"
-#define ADISHATZ_DBUS_PATH "/org/adishatz/Mps"
+#define DBUS_NAME "org.adishatz.Mps"
+#define DBUS_PATH "/org/adishatz/Mps"
 
 /* signals */
 enum
 {
-    BUS_SETTING_CHANGED,
+    SETTING_CHANGED,
+    SUSPEND_SYSTEM,
+    POWERSAVE_SYSTEM,
+    BOOST_SYSTEM,
     LAST_SIGNAL
 };
 
 static guint signals[LAST_SIGNAL];
 
 struct _BusPrivate {
-    GDBusConnection *adishatz_connection;
-    GDBusNodeInfo *adishatz_introspection_data;
-    guint adishatz_owner_id;
-
-    PowerProfile power_profile;
+    GDBusConnection *connection;
+    GDBusNodeInfo *introspection_data;
+    guint registration_id;
+    guint owner_id;
 };
 
 G_DEFINE_TYPE_WITH_CODE (Bus, bus, G_TYPE_OBJECT,
@@ -42,7 +43,7 @@ handle_method_call (GDBusConnection       *connection,
                     GDBusMethodInvocation *invocation,
                     gpointer               user_data)
 {
-    Bus *self = user_data;
+    Bus *self = BUS (user_data);
 
     if (g_strcmp0 (method_name, "Set") == 0) {
         const char *setting;
@@ -51,7 +52,7 @@ handle_method_call (GDBusConnection       *connection,
         g_variant_get (parameters, "(&sv)", &setting, &value);
         g_signal_emit(
             self,
-            signals[BUS_SETTING_CHANGED],
+            signals[SETTING_CHANGED],
             0,
             g_variant_new ("(&sv)", setting, g_steal_pointer (&value))
         );
@@ -59,15 +60,46 @@ handle_method_call (GDBusConnection       *connection,
         g_dbus_method_invocation_return_value (
             invocation, NULL
         );
-    } else if (g_strcmp0 (method_name, "StopDozing") == 0) {
-        g_dbus_connection_emit_signal (
-            self->priv->adishatz_connection,
-            NULL,
-            ADISHATZ_DBUS_PATH,
-            ADISHATZ_DBUS_NAME,
-            "StopDozing",
-            NULL,
-            NULL
+    } else if (g_strcmp0 (method_name, "SuspendSystem") == 0) {
+        gint duration;
+
+        g_variant_get (parameters, "(i)", &duration);
+
+        g_signal_emit(
+            self,
+            signals[SUSPEND_SYSTEM],
+            0,
+            duration
+        );
+
+        g_dbus_method_invocation_return_value (
+            invocation, NULL
+        );
+    } else if (g_strcmp0 (method_name, "PowersaveSystem") == 0) {
+        gint mode;
+
+        g_variant_get (parameters, "(i)", &mode);
+
+        g_signal_emit(
+            self,
+            signals[POWERSAVE_SYSTEM],
+            0,
+            mode
+        );
+
+        g_dbus_method_invocation_return_value (
+            invocation, NULL
+        );
+    } else if (g_strcmp0 (method_name, "BoostSystem") == 0) {
+        gboolean enabled;
+
+        g_variant_get (parameters, "(b)", &enabled);
+
+        g_signal_emit(
+            self,
+            signals[BOOST_SYSTEM],
+            0,
+            enabled
         );
 
         g_dbus_method_invocation_return_value (
@@ -101,7 +133,7 @@ handle_set_property (GDBusConnection  *connection,
     return FALSE;
 }
 
-static const GDBusInterfaceVTable adishatz_interface_vtable = {
+static const GDBusInterfaceVTable interface_vtable = {
     handle_method_call,
     handle_get_property,
     handle_set_property
@@ -113,21 +145,20 @@ on_bus_acquired (GDBusConnection *connection,
                  gpointer         user_data)
 {
     Bus *self = user_data;
-    guint registration_id;
 
-    registration_id = g_dbus_connection_register_object (
+    self->priv->registration_id = g_dbus_connection_register_object (
         connection,
-        ADISHATZ_DBUS_PATH,
-        self->priv->adishatz_introspection_data->interfaces[0],
-        &adishatz_interface_vtable,
+        DBUS_PATH,
+        self->priv->introspection_data->interfaces[0],
+        &interface_vtable,
         user_data,
         NULL,
         NULL
     );
 
-    self->priv->adishatz_connection = g_object_ref (connection);
+    self->priv->connection = g_object_ref (connection);
 
-    g_assert (registration_id > 0);
+    g_assert (self->priv->registration_id > 0);
 }
 
 static void
@@ -191,13 +222,18 @@ bus_dispose (GObject *bus)
 {
     Bus *self = BUS (bus);
 
-    if (self->priv->adishatz_owner_id != 0) {
-        g_bus_unown_name (self->priv->adishatz_owner_id);
+    if (self->priv->owner_id != 0) {
+        g_bus_unown_name (self->priv->owner_id);
     }
     g_clear_pointer (
-      &self->priv->adishatz_introspection_data, g_dbus_node_info_unref
+      &self->priv->introspection_data, g_dbus_node_info_unref
     );
-    g_clear_object (&self->priv->adishatz_connection);
+
+    g_dbus_connection_unregister_object(
+        self->priv->connection,
+        self->priv->registration_id
+    );
+    g_clear_object (&self->priv->connection);
 
     G_OBJECT_CLASS (bus_parent_class)->dispose (bus);
 }
@@ -217,8 +253,8 @@ bus_class_init (BusClass *klass)
     object_class->dispose = bus_dispose;
     object_class->finalize = bus_finalize;
 
-    signals[BUS_SETTING_CHANGED] = g_signal_new (
-        "bus-setting-changed",
+    signals[SETTING_CHANGED] = g_signal_new (
+        "setting-changed",
         G_OBJECT_CLASS_TYPE (object_class),
         G_SIGNAL_RUN_LAST,
         0,
@@ -227,6 +263,39 @@ bus_class_init (BusClass *klass)
         1,
         G_TYPE_VARIANT
     );
+
+    signals[SUSPEND_SYSTEM] = g_signal_new (
+        "suspend-system",
+        G_OBJECT_CLASS_TYPE (object_class),
+        G_SIGNAL_RUN_LAST,
+        0,
+        NULL, NULL, NULL,
+        G_TYPE_NONE,
+        1,
+        G_TYPE_INT
+    );
+
+    signals[POWERSAVE_SYSTEM] = g_signal_new (
+        "powersave-system",
+        G_OBJECT_CLASS_TYPE (object_class),
+        G_SIGNAL_RUN_LAST,
+        0,
+        NULL, NULL, NULL,
+        G_TYPE_NONE,
+        1,
+        G_TYPE_INT
+    );
+
+    signals[BOOST_SYSTEM] = g_signal_new (
+        "boost-system",
+        G_OBJECT_CLASS_TYPE (object_class),
+        G_SIGNAL_RUN_LAST,
+        0,
+        NULL, NULL, NULL,
+        G_TYPE_NONE,
+        1,
+        G_TYPE_BOOLEAN
+    );
 }
 
 static void
@@ -234,13 +303,13 @@ bus_init (Bus *self)
 {
     self->priv = bus_get_instance_private (self);
 
-    self->priv->adishatz_introspection_data = bus_init_path (
-        ADISHATZ_DBUS_NAME,
+    self->priv->introspection_data = bus_init_path (
+        DBUS_NAME,
         "/org/adishatz/Mps/org.adishatz.Mps.xml",
-        &self->priv->adishatz_owner_id,
+        &self->priv->owner_id,
         self
     );
-    self->priv->adishatz_connection = NULL;
+    self->priv->connection = NULL;
 }
 
 /**
@@ -264,49 +333,25 @@ bus_new (void)
     return bus;
 }
 
-static Bus *default_bus = NULL;
 /**
- * bus_get_default:
+ * bus_prepare_for_sleep:
+ * @self: a #Bus
+ * @mode: #SuspendMode
  *
- * Gets the default #Bus.
- *
- * Return value: (transfer full): the default #Bus.
- */
-Bus *
-bus_get_default (void)
-{
-    if (default_bus == NULL) {
-        default_bus = BUS (bus_new ());
-    }
-    return g_object_ref (default_bus);
-}
-
-/**
- * bus_free_default:
- *
- * Free the default #Bus.
- *
- */
+ * System is entering/leaving suspend
+ **/
 void
-bus_free_default (void)
-{
-    if (default_bus != NULL) {
-        g_clear_object (&default_bus);
-        default_bus = NULL;
-    }
-}
-
-void
-bus_screen_state_changed (Bus      *self,
-                          gboolean  enabled)
+bus_prepare_for_sleep (Bus         *self,
+                       SuspendMode  mode)
 {
     g_dbus_connection_emit_signal (
-        self->priv->adishatz_connection,
+        self->priv->connection,
         NULL,
-        ADISHATZ_DBUS_PATH,
-        ADISHATZ_DBUS_NAME,
-        "ScreenStateChanged",
-        g_variant_new ("(b)", enabled),
+        DBUS_PATH,
+        DBUS_NAME,
+        "PrepareForSleep",
+        g_variant_new ("(i)", mode),
         NULL
     );
 }
+

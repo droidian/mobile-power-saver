@@ -19,6 +19,14 @@
 #define BLUEZ_DBUS_ADAPTER_INTERFACE  "org.bluez.Adapter1"
 #define BLUEZ_DBUS_DEVICE_INTERFACE   "org.bluez.Device1"
 
+/* Max suspend + 1 minute */
+#define POWERSAVE_TIMEOUT 1860
+
+typedef struct {
+    gboolean enabled;
+    Bluetooth *self;
+} TimeoutData;
+
 struct _BluetoothPrivate {
     Services *services;
 
@@ -27,6 +35,8 @@ struct _BluetoothPrivate {
 
     GList *connections;
     GList *connected;
+
+    guint timeout_id;
 
     gboolean powered;
     gboolean powersaving;
@@ -54,6 +64,7 @@ set_powersave (Bluetooth *self,
                gboolean   powersave)
 {
     g_autoptr (GDBusProxy) proxy = NULL;
+    g_autoptr (GVariant) value = NULL;
     g_autoptr (GError) error = NULL;
 
     proxy = g_dbus_proxy_new_for_bus_sync (
@@ -73,7 +84,7 @@ set_powersave (Bluetooth *self,
     }
 
     self->priv->powersaving = powersave;
-    g_dbus_proxy_call_sync (
+    value = g_dbus_proxy_call_sync (
         proxy,
         "Set",
         g_variant_new (
@@ -93,45 +104,24 @@ set_powersave (Bluetooth *self,
     }
 }
 
-static void
-set_services_powersave (Bluetooth *self,
-                        gboolean   powersave)
-{
-    Bus *bus = bus_get_default ();
-    GList *services = settings_get_suspend_bluetooth_services (
-        settings_get_default ()
-    );
-
-    bus_set_value (bus,
-       "suspend-bluetooth-services",
-       g_variant_new ("b", powersave)
-    );
-
-    if (powersave) {
-        services_freeze (self->priv->services, services);
-    } else {
-        services_unfreeze (self->priv->services, services);
-    }
-
-    g_list_free_full (services, g_free);
-}
 static gboolean
-can_powersave (Bluetooth *self)
+delayed_set_powersave (gpointer user_data)
 {
-    GList *applications = get_applications();
-    const char *application;
-    gboolean can_powersave = TRUE;
+    TimeoutData *data = user_data;
+    Bluetooth *self = data->self;
+    gboolean enabled = data->enabled;
 
-    GFOREACH (applications, application) {
-        if (!settings_can_bluetooth_powersave (settings_get_default(),
-                                               application)) {
-            can_powersave = FALSE;
-            break;
-        }
-    }
-    g_list_free_full (applications, g_free);
+    gboolean powersave = enabled &&
+        g_list_length (self->priv->connected) == 0;
 
-    return can_powersave;
+    self->priv->timeout_id = 0;
+
+    g_message ("Bluetooth powersaving: %i", powersave);
+    set_powersave (self, powersave);
+
+    g_free(data);
+
+    return FALSE;
 }
 
 static void
@@ -196,6 +186,8 @@ on_bluez_object_added (GDBusObjectManager *object_manager,
     self->priv->connections = g_list_append (
         self->priv->connections, g_steal_pointer (&proxy)
     );
+
+    g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 }
 
 static void
@@ -248,7 +240,7 @@ on_bluez_proxy_properties (GDBusProxy  *proxy,
                     self->priv->connected, g_strdup (path)
                 );
             } else {
-                const char *object_path;
+                char *object_path;
 
                 GFOREACH (self->priv->connected, object_path) {
                     if (g_strcmp0 (object_path, path) == 0) {
@@ -256,6 +248,7 @@ on_bluez_proxy_properties (GDBusProxy  *proxy,
                         self->priv->connected = g_list_remove (
                             self->priv->connected, object_path
                         );
+                        g_free (object_path);
                         break;
                     }
                 }
@@ -402,27 +395,26 @@ bluetooth_new (void)
  * Set bluetooth devices to powersave
  *
  * @param #Bluetooth
- * @param powersave: True to enable powersave
+ * @param enabled: True to enable powersave
  */
 void
 bluetooth_set_powersave (Bluetooth *self,
-                         gboolean   powersave)
+                         gboolean   enabled)
 {
-    gboolean do_powersave;
+    TimeoutData *data = NULL;
 
     if (!self->priv->powered)
         return;
 
-    do_powersave = powersave &&
-                   can_powersave (self) &&
-                   g_list_length (self->priv->connected) == 0;
+    g_clear_handle_id (&self->priv->timeout_id, g_source_remove);
 
-    g_message ("Set Bluetooth powersave: %i", do_powersave);
-    if (do_powersave) {
-        set_powersave (self, TRUE);
-        set_services_powersave (self, TRUE);
-    } else {
-        set_services_powersave (self, FALSE);
-        set_powersave (self, FALSE);
-    }
+    data = g_new(TimeoutData, 1);
+    data->enabled = TRUE;
+    data->self = self;
+
+    self->priv->timeout_id = g_timeout_add_seconds (
+        POWERSAVE_TIMEOUT,
+        (GSourceFunc) delayed_set_powersave,
+        data
+    );
 }

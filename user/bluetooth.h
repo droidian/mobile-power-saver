@@ -44,8 +44,8 @@ struct _BluetoothClass {
 GType           bluetooth_get_type      (void) G_GNUC_CONST;
 
 GObject*        bluetooth_new           (void);
-void            bluetooth_set_powersave (Bluetooth     *bluetooth,
-                                         gboolean  powersave);
+void            bluetooth_set_powersave (Bluetooth *bluetooth,
+                                         gboolean   enabled);
 
 G_END_DECLS
 

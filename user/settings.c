@@ -57,7 +57,7 @@ on_setting_changed (GSettings  *settings,
 static gboolean
 notify_settings (Settings *self)
 {
-    g_autoptr(GSettingsSchema) schema = g_settings_schema_source_lookup (
+    g_autoptr (GSettingsSchema) schema = g_settings_schema_source_lookup (
         g_settings_schema_source_get_default (),
         APP_ID,
         TRUE);
@@ -71,6 +71,8 @@ notify_settings (Settings *self)
             self
         );
     }
+
+    g_strfreev (keys);
 
     return FALSE;
 }
@@ -116,6 +118,7 @@ settings_class_init (SettingsClass *klass)
 static void
 settings_init (Settings *self)
 {
+    g_autoptr (GSettings) power_settings = g_settings_new ("org.gnome.settings-daemon.plugins.power");
     self->priv = settings_get_instance_private (self);
 
     self->priv->settings = g_settings_new (APP_ID);
@@ -128,6 +131,14 @@ settings_init (Settings *self)
     );
 
     g_idle_add ((GSourceFunc) notify_settings, self);
+
+    /* Disable GNOME sleep */
+    g_settings_set_string (
+        power_settings, "sleep-inactive-ac-type", "nothing"
+    );
+    g_settings_set_string (
+        power_settings, "sleep-inactive-battery-type", "nothing"
+    );
 }
 
 /**
@@ -174,7 +185,7 @@ settings_get_default (void)
 void
 settings_free_default (void)
 {
-    if (default_settings == NULL) {
+    if (default_settings != NULL) {
         g_clear_object (&default_settings);
         default_settings = NULL;
     }
@@ -195,32 +206,9 @@ settings_get_radio_powersaving (Settings *self)
     return g_settings_get_boolean (self->priv->settings, "radio-power-saving");
 }
 
-/**
- * settings_can_bluetooth_powersave:
- *
- * Check if an application scope allows Bluetooth power saving
- *
- * @self: a #Settings
- * @app_scope: application cgroup scope
- *
- * Returns: TRUE if Bluetooth powersaving can be enabled
- */
 gboolean
-settings_can_bluetooth_powersave (Settings   *self,
-                                  const char *app_scope)
-{
-    g_autoptr (GVariant) value = g_settings_get_value (
-        self->priv->settings, "bluetooth-power-saving-blacklist"
-    );
-    g_autoptr (GVariantIter) iter;
-    const char *application;
-
-    g_variant_get (value, "as", &iter);
-    while (g_variant_iter_loop (iter, "s", &application)) {
-        if (g_strrstr (app_scope, application) != NULL)
-            return FALSE;
-    }
-    return TRUE;
+settings_should_suspend_system (Settings   *self) {
+    return g_settings_get_boolean (self->priv->settings, "suspend-power-saving");
 }
 
 /**
@@ -285,30 +273,3 @@ settings_get_suspend_services (Settings *self)
     }
     return services;
 }
-
-/**
- * settings_get_suspend_bluetooth_services
- *
- * Get services to suspend if bluetooth unused
- *
- * @self: a #Settings
- *
- * Return value: (transfer full): services list.
- */
-GList *
-settings_get_suspend_bluetooth_services (Settings *self)
-{
-    g_autoptr (GVariant) value = g_settings_get_value (
-        self->priv->settings, "suspend-user-bluetooth-services"
-    );
-    g_autoptr (GVariantIter) iter;
-    const char *service;
-    GList *services = NULL;
-
-    g_variant_get (value, "as", &iter);
-    while (g_variant_iter_loop (iter, "s", &service)) {
-        services = g_list_append (services, g_strdup (service));
-    }
-    return services;
-}
-

@@ -9,24 +9,22 @@
 
 #include "bus.h"
 #include "logind.h"
+#include "rtc_alarm.h"
 #include "../common/define.h"
 
-#define LOGIND_DBUS_NAME       "org.freedesktop.login1"
-#define LOGIND_DBUS_PATH       "/org/freedesktop/login1/seat/seat0"
-#define LOGIND_DBUS_INTERFACE  "org.freedesktop.login1.Seat"
-#define LOGIND_DBUS_SESSION_INTERFACE  "org.freedesktop.login1.Session"
-
-/* signals */
-enum
-{
-    SCREEN_STATE_CHANGED,
-    LAST_SIGNAL
-};
-
-static guint signals[LAST_SIGNAL];
+#define LOGIND_DBUS_NAME               "org.freedesktop.login1"
+#define LOGIND_DBUS_PATH               "/org/freedesktop/login1"
+#define LOGIND_DBUS_SEAT_PATH          "/org/freedesktop/login1/seat/seat0"
+#define LOGIND_DBUS_MANAGER_INTERFACE  "org.freedesktop.login1.Manager"
 
 struct _LogindPrivate {
-    GDBusProxy *logind_proxy;
+    GDBusProxy *manager_proxy;
+    Bus *bus;
+    RtcAlarm *rtc_alarm;
+
+    gboolean can_suspend;
+
+    gint inhibit_fd;
 };
 
 G_DEFINE_TYPE_WITH_CODE (
@@ -36,99 +34,133 @@ G_DEFINE_TYPE_WITH_CODE (
     G_ADD_PRIVATE (Logind)
 )
 
+enum {
+    PROP_0,
+    PROP_BUS,
+    N_PROPERTIES
+};
+
+static GParamSpec *properties[N_PROPERTIES];
+
 static void
-on_logind_proxy_properties (GDBusProxy  *proxy,
-                            GVariant    *changed_properties,
-                            char       **invalidated_properties,
-                            gpointer     user_data)
+on_logind_proxy_signal (GDBusProxy  *proxy,
+                        const gchar *sender_name,
+                        const gchar *signal_name,
+                        GVariant    *parameters,
+                        gpointer     user_data)
 {
     Logind *self = LOGIND (user_data);
-    GVariant *value;
-    char *property;
-    GVariantIter i;
+    gboolean suspending;
 
-    g_variant_iter_init (&i, changed_properties);
-    while (g_variant_iter_next (&i, "{&sv}", &property, &value)) {
-        if (g_strcmp0 (property, "IdleHint") == 0) {
-            gboolean idle_hint = g_variant_get_boolean (value);
-            g_signal_emit(
-                self,
-                signals[SCREEN_STATE_CHANGED],
-                0,
-                !idle_hint
-            );
-        }
+    if (g_strcmp0 (signal_name, "PrepareForSleep") != 0)
+            return;
 
-        g_variant_unref (value);
-    }
+    g_variant_get (parameters, "(b)", &suspending);
+
+    bus_prepare_for_sleep (
+        self->priv->bus,
+        suspending ? SYSTEM_SUSPEND_ENTER : SYSTEM_SUSPEND_LEAVE
+    );
+
+    if (suspending)
+        logind_sleep_uninhibit (self);
+    else
+        rtc_alarm_clear (self->priv->rtc_alarm);
 }
 
 static void
-connect_logind (Logind *self)
+on_bus_suspend_system (Bus      *bus,
+                       gint      duration,
+                       gpointer  user_data)
 {
-    g_autoptr (GDBusProxy) properties = NULL;
-    g_autoptr (GError) error = NULL;
-    g_autoptr(GVariant) value = NULL;
-    g_autoptr(GVariant) inner_value = NULL;
-    const char *session_id;
-    const char *session_path;
+    Logind *self = LOGIND (user_data);
+    g_autoptr (GVariant) value = NULL;
 
-    properties = g_dbus_proxy_new_for_bus_sync (
-        G_BUS_TYPE_SYSTEM,
-        0,
-        NULL,
-        LOGIND_DBUS_NAME,
-        LOGIND_DBUS_PATH,
-        DBUS_PROPERTIES_INTERFACE,
-        NULL,
-        &error
-    );
+    logind_sleep_inhibit (self);
 
-    if (error != NULL)
-        g_error ("Can't contact Logind: %s", error->message);
+    rtc_alarm_add (self->priv->rtc_alarm, duration);
 
     value = g_dbus_proxy_call_sync(
-        properties,
-        "Get",
-        g_variant_new (
-            "(ss)",
-            LOGIND_DBUS_INTERFACE,
-            "ActiveSession"
-        ),
+        self->priv->manager_proxy,
+        "Suspend",
+        g_variant_new("(b)", FALSE),
+        G_DBUS_CALL_FLAGS_NONE,
+        -1,
+        NULL,
+        NULL
+    );
+}
+
+static void
+check_can_suspend (Logind *self)
+{
+    g_autoptr (GError) error = NULL;
+    g_autoptr (GVariant) value = NULL;
+    g_autofree char *can_suspend = NULL;
+
+    value = g_dbus_proxy_call_sync(
+        self->priv->manager_proxy,
+        "CanSuspend",
+        NULL,
         G_DBUS_CALL_FLAGS_NONE,
         -1,
         NULL,
         &error
     );
 
-    if (error != NULL)
+    if (error != NULL) {
         g_error ("Can't contact Logind: %s", error->message);
+        return;
+    }
 
-    g_variant_get (value, "(v)", &inner_value);
-    g_variant_get(inner_value, "(&s&o)", &session_id, &session_path);
+    g_variant_get(value, "(s)", &can_suspend);
+    self->priv->can_suspend = g_strcmp0 (can_suspend, "yes") == 0;
+}
 
-    g_warning("Logind session path: %s", session_path);
 
-    self->priv->logind_proxy = g_dbus_proxy_new_for_bus_sync (
-        G_BUS_TYPE_SYSTEM,
-        0,
-        NULL,
-        LOGIND_DBUS_NAME,
-        session_path,
-        LOGIND_DBUS_SESSION_INTERFACE,
-        NULL,
-        &error
-    );
+static void
+logind_set_property (GObject      *object,
+                     guint         property_id,
+                     const GValue *value,
+                     GParamSpec   *pspec)
+{
+    Logind *self = LOGIND (object);
 
-    if (error != NULL)
-        g_error ("Can't contact Logind: %s", error->message);
+    switch (property_id) {
+        case PROP_BUS:
+            g_return_if_fail (self->priv->bus == NULL);
+            g_set_object (&self->priv->bus, g_value_get_object (value));
+            g_signal_connect (
+                self->priv->bus,
+                "suspend-system",
+                G_CALLBACK (on_bus_suspend_system),
+                self
+            );
+            break;
 
-    g_signal_connect (
-        self->priv->logind_proxy,
-        "g-properties-changed",
-        G_CALLBACK (on_logind_proxy_properties),
-        self
-    );
+        default:
+            G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
+            break;
+    }
+}
+
+static void
+logind_get_property (GObject    *object,
+                     guint       property_id,
+                     GValue     *value,
+                     GParamSpec *pspec)
+{
+    Logind *self = LOGIND (object);
+
+    switch (property_id) {
+        case PROP_BUS:
+            g_value_set_object (value, self->priv->bus);
+            break;
+
+        default:
+            G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
+            break;
+    }
 }
 
 static void
@@ -136,7 +168,8 @@ logind_dispose (GObject *logind)
 {
     Logind *self = LOGIND (logind);
 
-    g_clear_object (&self->priv->logind_proxy);
+    g_clear_object (&self->priv->manager_proxy);
+    g_clear_object (&self->priv->rtc_alarm);
 
     G_OBJECT_CLASS (logind_parent_class)->dispose (logind);
 }
@@ -155,25 +188,58 @@ logind_class_init (LogindClass *klass)
     object_class = G_OBJECT_CLASS (klass);
     object_class->dispose = logind_dispose;
     object_class->finalize = logind_finalize;
+    object_class->set_property = logind_set_property;
+    object_class->get_property = logind_get_property;
 
-    signals[SCREEN_STATE_CHANGED] = g_signal_new (
-        "screen-state-changed",
-        G_OBJECT_CLASS_TYPE (object_class),
-        G_SIGNAL_RUN_LAST,
-        0,
-        NULL, NULL, NULL,
-        G_TYPE_NONE,
-        1,
-        G_TYPE_BOOLEAN
+    properties[PROP_BUS] = g_param_spec_object (
+        "bus",
+        "Bus",
+        "User bus object",
+        TYPE_BUS,
+        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS
+    );
+
+    g_object_class_install_properties (
+        object_class,
+        N_PROPERTIES,
+        properties
     );
 }
 
 static void
 logind_init (Logind *self)
 {
+    g_autoptr (GError) error = NULL;
+
     self->priv = logind_get_instance_private (self);
 
-    connect_logind (self);
+    self->priv->rtc_alarm = RTC_ALARM (rtc_alarm_new ());
+
+    self->priv->bus = NULL;
+    self->priv->can_suspend = FALSE;
+    self->priv->inhibit_fd = -1;
+
+    self->priv->manager_proxy = g_dbus_proxy_new_for_bus_sync (
+        G_BUS_TYPE_SYSTEM,
+        0,
+        NULL,
+        LOGIND_DBUS_NAME,
+        LOGIND_DBUS_PATH,
+        LOGIND_DBUS_MANAGER_INTERFACE,
+        NULL,
+        &error
+    );
+
+    if (error != NULL)
+        g_error ("Can't contact Logind: %s", error->message);
+
+    g_signal_connect (
+        self->priv->manager_proxy, "g-signal",
+        G_CALLBACK (on_logind_proxy_signal),
+        self
+    );
+
+    check_can_suspend (self);
 }
 
 /**
@@ -181,47 +247,78 @@ logind_init (Logind *self)
  *
  * Creates a new #Logind
  *
+ * @param: System #Bus
+ *
  * Returns: (transfer full): a new #Logind
  *
  **/
 GObject *
-logind_new (void)
+logind_new (Bus *bus)
 {
     GObject *logind;
 
-    logind = g_object_new (TYPE_LOGIND, NULL);
+    logind = g_object_new (TYPE_LOGIND, "bus", bus, NULL);
 
     return logind;
 }
 
-static Logind *default_logind = NULL;
 /**
- * logind_get_default:
+ * logind_sleep_inhibit:
  *
- * Gets the default #Logind.
+ * Lock system suspend
  *
- * Return value: (transfer full): the default #Logind.
+ * @self: a #Logind
  */
-Logind *
-logind_get_default (void)
+void
+logind_sleep_inhibit (Logind *self)
 {
-    if (default_logind == NULL) {
-        default_logind = LOGIND (logind_new ());
+    g_autoptr (GError) error = NULL;
+    g_autoptr (GVariant) result = NULL;
+    g_autoptr (GUnixFDList) out_fds = NULL;
+    gint32 idx;
+
+    result = g_dbus_proxy_call_with_unix_fd_list_sync (
+        self->priv->manager_proxy,
+        "Inhibit",
+        g_variant_new ("(ssss)",
+                       "sleep",
+                       "org.adishatz.Mps",
+                       "Prepare suspend",
+                       "delay"),
+        G_DBUS_CALL_FLAGS_NONE,
+        -1,
+        NULL,
+        &out_fds,
+        NULL,
+        &error
+    );
+
+    if (result == NULL) {
+        g_warning ("Inhibit failed: %s", error->message);
+        return;
     }
-    return default_logind;
+
+    g_variant_get (result, "(h)", &idx);
+    self->priv->inhibit_fd = g_unix_fd_list_get (out_fds, idx, &error);
+    if (self->priv->inhibit_fd < 0) {
+        g_warning ("Could not get fd: %s", error->message);
+        return;
+    }
 }
 
 /**
- * logind_free_default:
+ * logind_sleep_inhibit:
  *
- * Free the default #Logind.
+ * Unlock system suspend
  *
+ * @self: a #Logind
  */
 void
-logind_free_default (void)
+logind_sleep_uninhibit (Logind *self)
 {
-    if (default_logind != NULL) {
-        g_clear_object (&default_logind);
-        default_logind = NULL;
+    if (self->priv->inhibit_fd >= 0) {
+        close(self->priv->inhibit_fd);
+        self->priv->inhibit_fd = -1;
     }
 }
+

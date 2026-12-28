@@ -51,7 +51,8 @@ cpufreq_device_init (CpufreqDevice *self)
         FREQ_DEVICE (self),
         CPUFREQ_POLICIES_DIR,
         "scaling_min_freq",
-        "scaling_max_freq"
+        "scaling_max_freq",
+        NULL
     );
 }
 
@@ -90,3 +91,4 @@ cpufreq_is_little (CpufreqDevice *self)
 
     return g_strcmp0 (devname, "policy0") == 0;
 }
+

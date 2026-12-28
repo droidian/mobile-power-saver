@@ -256,10 +256,6 @@ static void
 mpris_dispose (GObject *mpris)
 {
     Mpris *self = MPRIS (mpris);
-    struct Player *player;
-
-    GFOREACH (self->priv->players, player)
-        clear_player (player);
 
     g_clear_object (&self->priv->dbus_proxy);
 
@@ -270,6 +266,10 @@ static void
 mpris_finalize (GObject *mpris)
 {
     Mpris *self = MPRIS (mpris);
+    struct Player *player;
+
+    GFOREACH (self->priv->players, player)
+        clear_player (player);
 
     g_list_free (self->priv->players);
 
@@ -339,7 +339,7 @@ mpris_new (void)
  * Check if an application scope can be freezed
  *
  * @self: a #Mpris
- * @app_scope: application cgroup scope
+ * @app_scope: application cgroup scope (or NULL for all apps)
  *
  * Returns: TRUE if application scope can be freeezed
  */
@@ -350,8 +350,12 @@ mpris_can_freeze (Mpris      *self,
     struct Player *player;
 
     GFOREACH (self->priv->players, player) {
-        if (g_strrstr (app_scope, player->desktop_id) != NULL)
+        if (app_scope == NULL) {
+            if (player->is_playing)
+                return FALSE;
+        } else if (g_strrstr (app_scope, player->desktop_id) != NULL) {
             return !player->is_playing;
+        }
     }
     return TRUE;
 }

@@ -9,7 +9,6 @@
 #include "bus.h"
 #include "dozing.h"
 #include "settings.h"
-#include "../common/define.h"
 
 #define DBUS_MPS_NAME                "org.adishatz.Mps"
 #define DBUS_MPS_PATH                "/org/adishatz/Mps"
@@ -19,6 +18,7 @@
 enum
 {
     SCREEN_STATE_CHANGED,
+    PREPARE_FOR_SLEEP,
     LAST_SIGNAL
 };
 
@@ -40,22 +40,17 @@ on_mps_proxy_signal (GDBusProxy  *proxy,
 {
     Bus *self = BUS (user_data);
 
-    if (g_strcmp0 (signal_name, "ScreenStateChanged") == 0) {
-        gboolean enabled;
+    if (g_strcmp0 (signal_name, "PrepareForSleep") == 0) {
+        gint mode;
 
-        g_variant_get (parameters, "(b)", &enabled);
+        g_variant_get (parameters, "(i)", &mode);
 
         g_signal_emit(
             self,
-            signals[SCREEN_STATE_CHANGED],
+            signals[PREPARE_FOR_SLEEP],
             0,
-            enabled
+            mode
         );
-    } else if (g_strcmp0 (signal_name, "StopDozing") == 0) {
-        Dozing *dozing = dozing_get_default ();
-
-        dozing_stop (dozing);
-        dozing_start (dozing);
     }
 }
 
@@ -93,6 +88,17 @@ bus_class_init (BusClass *klass)
         G_TYPE_NONE,
         1,
         G_TYPE_BOOLEAN
+    );
+
+    signals[PREPARE_FOR_SLEEP] = g_signal_new (
+        "prepare-for-sleep",
+        G_OBJECT_CLASS_TYPE (object_class),
+        G_SIGNAL_RUN_LAST,
+        0,
+        NULL, NULL, NULL,
+        G_TYPE_NONE,
+        1,
+        G_TYPE_INT
     );
 
 }
@@ -143,6 +149,93 @@ bus_new (void)
 }
 
 /**
+ * bus_suspend_system:
+ *
+ * Suspend system
+ *
+ * @self: a #Bus
+ * @duration: Keep system suspended for `duration` seconds
+ */
+void
+bus_suspend_system (Bus*self,
+                    gint duration)
+{
+    g_autoptr (GError) error = NULL;
+    g_autoptr (GVariant) result = NULL;
+
+    result = g_dbus_proxy_call_sync (
+        self->priv->mps_proxy,
+        "SuspendSystem",
+        g_variant_new ("(i)", duration),
+        G_DBUS_CALL_FLAGS_NONE,
+        -1,
+        NULL,
+        &error
+    );
+
+    if (error != NULL)
+        g_warning ("Error suspending system: %s", error->message);
+}
+
+/**
+ * bus_powersave_system:
+ *
+ * Enable power saving for system
+ *
+ * @self: a #Bus
+ * @mode: #PowerSaveMode
+ */
+void
+bus_powersave_system (Bus           *self,
+                      PowerSaveMode  mode)
+{
+    g_autoptr (GError) error = NULL;
+    g_autoptr (GVariant) result = NULL;
+
+    result = g_dbus_proxy_call_sync (
+        self->priv->mps_proxy,
+        "PowersaveSystem",
+        g_variant_new ("(i)", mode),
+        G_DBUS_CALL_FLAGS_NONE,
+        -1,
+        NULL,
+        &error
+    );
+
+    if (error != NULL)
+        g_warning ("Error enabling powersaving: %s", error->message);
+}
+
+/**
+ * bus_boost_system:
+ *
+ * Enable boosting system
+ *
+ * @self: a #Bus
+ * @enabled: Enable system boost
+ */
+void
+bus_boost_system (Bus      *self,
+                  gboolean  enabled)
+{
+    g_autoptr (GError) error = NULL;
+    g_autoptr (GVariant) result = NULL;
+
+    result = g_dbus_proxy_call_sync (
+        self->priv->mps_proxy,
+        "BoostSystem",
+        g_variant_new ("(b)", enabled),
+        G_DBUS_CALL_FLAGS_NONE,
+        -1,
+        NULL,
+        &error
+    );
+
+    if (error != NULL)
+        g_warning ("Error enabling system boost: %s", error->message);
+}
+
+/**
  * bus_set_value:
  *
  * Set value on the bus.
@@ -171,21 +264,4 @@ bus_set_value (Bus        *self,
 
     if (error != NULL)
         g_warning ("Error setting value: %s", error->message);
-}
-
-static Bus *default_bus = NULL;
-/**
- * bus_get_default:
- *
- * Gets the default #Bus.
- *
- * Return value: (transfer full): the default #Bus.
- */
-Bus *
-bus_get_default (void)
-{
-    if (!default_bus) {
-        default_bus = BUS (bus_new ());
-    }
-    return default_bus;
 }
