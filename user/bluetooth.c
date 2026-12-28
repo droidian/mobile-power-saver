@@ -19,7 +19,8 @@
 #define BLUEZ_DBUS_ADAPTER_INTERFACE  "org.bluez.Adapter1"
 #define BLUEZ_DBUS_DEVICE_INTERFACE   "org.bluez.Device1"
 
-#define POWERSAVE_TIMEOUT 20
+/* Max suspend + 1 minute */
+#define POWERSAVE_TIMEOUT 1860
 
 typedef struct {
     gboolean enabled;
