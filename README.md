@@ -8,15 +8,7 @@ Mobile Power Saver enables power saving on mobile devices:
 
 ## Settings
 
-GNOME Control Center patches are available here:
-https://github.com/droidian/gnome-control-center/commits/droidian/panels/power
-
-![Power Settings](https://adishatz.org/data/mps_battery.png)
-![App Settings](https://adishatz.org/data/mps_app_suspend.png)
-
-## Support for userspace freezing
-
-[Overrides](Overrides.md)
+https://gitlab.gnome.org/gnumdk/mobile-power-saver-ui
 
 ## Depends on
 
