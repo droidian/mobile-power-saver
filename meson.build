@@ -22,6 +22,7 @@ libexec_dir = join_paths(get_option('prefix'), 'libexec')
 
 wifi_enabled = get_option('wifi')
 mm_enabled = get_option('mm')
+shell_enabled = get_option('shell')
 
 config_h = configuration_data()
 config_h.set('APP_ID', '"org.adishatz.Mps"')
@@ -116,6 +117,8 @@ subdir('system')
 subdir('user')
 subdir('data')
 
+if shell_enabled
 uuid = 'mobile-power-saver@adishatz.org'
 extension_dir = get_option('datadir') / 'gnome-shell' / 'extensions' / uuid
 subdir('extension')
+endif
