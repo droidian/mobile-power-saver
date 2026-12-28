@@ -1,7 +1,7 @@
 # Mobile Power Saver
 
 Mobile Power Saver enables power saving on mobile devices:
-- Provides power-profile-daemon basic API compatibility
+- Suspend device with a resume/suspend cycle
 - Puts devices in low power when screen is off
 - Suspends services/processes when screen is off
 - Freezes applications (only when screen is off for now)
