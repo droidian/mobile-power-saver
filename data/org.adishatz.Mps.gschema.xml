@@ -20,12 +20,6 @@
       <description>Set Bluetooth power saving when screen is off.</description>
     </key>
 
-    <key name="bluetooth-power-saving-blacklist" type="as">
-      <default>['io.gitlab.azymohliad.WatchMate']</default>
-      <summary>Do not enable Bluetooth power saving if these apps are running</summary>
-      <description>If applications in list are running, do not enable power saving.</description>
-    </key>
-
     <key name="suspend-apps-blacklist" type="as">
       <default>['sm.puri.Chatty', 'org.kop316.antispam', 'io.gitlab.azymohliad.WatchMate', 'org.gnome.clocks']</default>
       <summary>Do not suspend these apps when screen is off</summary>

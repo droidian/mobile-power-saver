@@ -104,25 +104,6 @@ set_powersave (Bluetooth *self,
 }
 
 static gboolean
-can_powersave (Bluetooth *self)
-{
-    GList *applications = get_applications();
-    const char *application;
-    gboolean can_powersave = TRUE;
-
-    GFOREACH (applications, application) {
-        if (!settings_can_bluetooth_powersave (settings_get_default(),
-                                               application)) {
-            can_powersave = FALSE;
-            break;
-        }
-    }
-    g_list_free_full (applications, g_free);
-
-    return can_powersave;
-}
-
-static gboolean
 delayed_set_powersave (gpointer user_data)
 {
     TimeoutData *data = user_data;
@@ -130,7 +111,6 @@ delayed_set_powersave (gpointer user_data)
     gboolean enabled = data->enabled;
 
     gboolean powersave = enabled &&
-        can_powersave (self) &&
         g_list_length (self->priv->connected) == 0;
 
     self->priv->timeout_id = 0;

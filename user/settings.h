@@ -48,8 +48,6 @@ void            settings_free_default                   (void);
 GObject*        settings_new                            (void);
 gboolean        settings_get_radio_powersaving          (Settings   *self);
 gboolean        settings_should_suspend_system          (Settings   *self);
-gboolean        settings_can_bluetooth_powersave        (Settings   *self,
-                                                         const char *app_scope);
 gboolean        settings_can_freeze_app                 (Settings   *self,
                                                          const char *app_scope);
 GList          *settings_get_suspend_services           (Settings   *self);
