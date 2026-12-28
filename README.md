@@ -10,6 +10,8 @@ Mobile Power Saver enables power saving on mobile devices:
 
 https://gitlab.gnome.org/gnumdk/mobile-power-saver-ui
 
+![Screenshot](https://gitlab.gnome.org/gnumdk/mobile-power-saver-ui/-/raw/main/data/screenshot.png){width=300}
+
 ## Depends on
 
 - `glib2`
